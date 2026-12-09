@@ -98,4 +98,15 @@ struct ArtistAnalyticsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .blinkCard(padding: 14)
     }
+
+    private func loadAnalytics() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            analytics = try await ApiClient.shared.getArtistAnalytics()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
 }

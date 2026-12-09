@@ -101,4 +101,15 @@ struct BleTelemetryView: View {
         .frame(maxWidth: .infinity)
         .blinkCard(padding: 12)
     }
+
+    private func loadTelemetry() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            summary = try await ApiClient.shared.getBleTelemetry()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
 }
