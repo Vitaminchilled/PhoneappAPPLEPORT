@@ -1,0 +1,526 @@
+import CoreBluetooth
+import Combine
+import Foundation
+
+/// Firmware command bytes supported by `firmware/esp32_command_node.ino`.
+enum BleCommand: UInt8, Equatable {
+    case off = 0x00
+    case blink = 0x01
+    case solidOn = 0x02
+    case heartbeat = 0x03
+
+    /// Encodes the command into the single ASCII byte expected by ESP32_Command_Node (`'0'`, `'1'`, `'2'`, `'H'`).
+    var encodedData: Data {
+        switch self {
+        case .off: return Data([UInt8(ascii: "0")])
+        case .blink: return Data([UInt8(ascii: "1")])
+        case .solidOn: return Data([UInt8(ascii: "2")])
+        case .heartbeat: return Data([UInt8(ascii: "H")])
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .off: return "Off"
+        case .blink: return "Blink"
+        case .solidOn: return "Solid On"
+        case .heartbeat: return "Heartbeat"
+        }
+    }
+}
+
+struct DiscoveredBleDevice: Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let rssi: Int
+    let peripheral: CBPeripheral?
+
+    static func == (lhs: DiscoveredBleDevice, rhs: DiscoveredBleDevice) -> Bool {
+        lhs.id == rhs.id && lhs.name == rhs.name && lhs.rssi == rhs.rssi
+    }
+}
+
+/// CoreBluetooth central manager handling ESP32_Command_Node discovery, state restoration,
+/// auto-reconnection with exponential backoff, heartbeat keepalive, and a write-retry queue.
+final class BleManager: NSObject, ObservableObject {
+
+    static let shared = BleManager()
+
+    static let defaultDeviceName = "ESP32_Command_Node"
+    static let serviceUUID = CBUUID(string: "0000FFE0-0000-1000-8000-00805F9B34FB")
+    static let characteristicUUID = CBUUID(string: "0000FFE1-0000-1000-8000-00805F9B34FB")
+    static let restoreIdentifier = "com.vitaminchilled.blink.ble.central"
+
+    static let maxWriteRetries = 3
+    static let writeRetryDelaySeconds: TimeInterval = 0.5
+    static let initialReconnectDelaySeconds: TimeInterval = 2.0
+    static let maxReconnectDelaySeconds: TimeInterval = 30.0
+    static let maxReconnectAttempts = 8
+    static let heartbeatIntervalSeconds: TimeInterval = 30.0
+    static let scanDurationSeconds: TimeInterval = 10.0
+    static let maxQueueSize = 20
+
+    private struct PendingWrite {
+        let command: BleCommand
+        var retriesRemaining: Int
+    }
+
+    // MARK: - Published UI State
+
+    @Published private(set) var bluetoothState: CBManagerState = .unknown
+    @Published private(set) var isScanning: Bool = false
+    @Published private(set) var isConnected: Bool = false
+    @Published private(set) var connectedDeviceName: String?
+    @Published private(set) var connectedDeviceIdentifier: String?
+    @Published private(set) var statusMessage: String = "Ready to scan for ESP32"
+    @Published private(set) var discoveredDevices: [DiscoveredBleDevice] = []
+    @Published private(set) var lastWriteSucceeded: Bool?
+    @Published private(set) var reconnectAttempt: Int = 0
+
+    // MARK: - Internal State
+
+    private var centralManager: CBCentralManager?
+    private var activePeripheral: CBPeripheral?
+    private var writableCharacteristic: CBCharacteristic?
+
+    private var autoReconnectEnabled = false
+    private var targetIdentifier: String?
+    private var targetDeviceName: String?
+
+    private let queueLock = NSLock()
+    private var pendingWrites: [PendingWrite] = []
+    private var activeWrite: PendingWrite?
+
+    private var scanStopWorkItem: DispatchWorkItem?
+    private var reconnectWorkItem: DispatchWorkItem?
+    private var heartbeatTimer: Timer?
+
+    /// Computes exponential reconnect backoff: 2s, 4s, 8s, 16s, capped at 30s.
+    static func calculateBackoffDelaySeconds(attempt: Int) -> TimeInterval {
+        let safeAttempt = max(1, attempt)
+        let multiplier = pow(2.0, Double(min(safeAttempt - 1, 5)))
+        return min(initialReconnectDelaySeconds * multiplier, maxReconnectDelaySeconds)
+    }
+
+    init(autoInitializeCentral: Bool = true) {
+        super.init()
+        if autoInitializeCentral {
+            centralManager = CBCentralManager(
+                delegate: self,
+                queue: nil,
+                options: [
+                    CBCentralManagerOptionShowPowerAlertKey: false,
+                    CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier
+                ]
+            )
+        }
+    }
+
+    var pendingWriteCount: Int {
+        queueLock.lock()
+        defer { queueLock.unlock() }
+        return pendingWrites.count
+    }
+
+    // MARK: - Scanning
+
+    func startScan(targetIdentifier: String? = nil, targetName: String? = nil) {
+        self.targetIdentifier = targetIdentifier
+        self.targetDeviceName = targetName
+
+        guard let central = centralManager else {
+            updateStatus("Bluetooth manager unavailable")
+            return
+        }
+        guard central.state == .poweredOn else {
+            updateStatus(bluetoothStateDescription(central.state))
+            return
+        }
+
+        if isScanning { return }
+        discoveredDevices.removeAll()
+        isScanning = true
+        updateStatus("Scanning for ESP32 beacons...")
+
+        central.scanForPeripherals(
+            withServices: nil,
+            options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
+        )
+
+        scanStopWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.stopScan()
+        }
+        scanStopWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.scanDurationSeconds, execute: work)
+    }
+
+    func stopScan() {
+        scanStopWorkItem?.cancel()
+        scanStopWorkItem = nil
+        if isScanning {
+            centralManager?.stopScan()
+            isScanning = false
+            if !isConnected {
+                updateStatus(discoveredDevices.isEmpty ? "Scan finished — no ESP32 found" : "Tap a device below to connect")
+            }
+        }
+    }
+
+    // MARK: - Connecting & Auto-Reconnect
+
+    func connect(to device: DiscoveredBleDevice, enableAutoReconnect: Bool = true) {
+        guard let peripheral = device.peripheral else { return }
+        connect(peripheral: peripheral, enableAutoReconnect: enableAutoReconnect)
+    }
+
+    func connect(peripheral: CBPeripheral, enableAutoReconnect: Bool = true) {
+        stopScan()
+        activePeripheral = peripheral
+        peripheral.delegate = self
+        autoReconnectEnabled = enableAutoReconnect
+        targetIdentifier = peripheral.identifier.uuidString
+        targetDeviceName = peripheral.name ?? Self.defaultDeviceName
+        reconnectAttempt = 0
+        reconnectWorkItem?.cancel()
+
+        updateStatus("Connecting to \(peripheral.name ?? Self.defaultDeviceName)...")
+        centralManager?.connect(peripheral, options: nil)
+    }
+
+    /// Reconnects to a saved CoreBluetooth peripheral UUID (or falls back to scanning for `ESP32_Command_Node`
+    /// when migrating a profile whose saved address came from Android's hardware MAC format).
+    @discardableResult
+    func connectToSavedDevice(identifierOrMac: String, expectedName: String? = defaultDeviceName) -> Bool {
+        let trimmed = identifierOrMac.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+
+        targetIdentifier = trimmed
+        targetDeviceName = expectedName ?? Self.defaultDeviceName
+        autoReconnectEnabled = true
+
+        guard let central = centralManager, central.state == .poweredOn else {
+            updateStatus("Waiting for Bluetooth to power on...")
+            return false
+        }
+
+        if let uuid = UUID(uuidString: trimmed) {
+            let known = central.retrievePeripherals(withIdentifiers: [uuid])
+            if let peripheral = known.first {
+                connect(peripheral: peripheral, enableAutoReconnect: true)
+                return true
+            }
+        }
+
+        // Check already-connected peripherals exposing the Blink FFE0 service
+        let connected = central.retrieveConnectedPeripherals(withServices: [Self.serviceUUID])
+        if let peripheral = connected.first {
+            connect(peripheral: peripheral, enableAutoReconnect: true)
+            return true
+        }
+
+        startScan(targetIdentifier: trimmed, targetName: targetDeviceName)
+        return true
+    }
+
+    func disconnect() {
+        autoReconnectEnabled = false
+        reconnectAttempt = 0
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
+        stopScan()
+        stopHeartbeat()
+
+        queueLock.lock()
+        pendingWrites.removeAll()
+        activeWrite = nil
+        queueLock.unlock()
+
+        if let peripheral = activePeripheral {
+            centralManager?.cancelPeripheralConnection(peripheral)
+        }
+        activePeripheral = nil
+        writableCharacteristic = nil
+        isConnected = false
+        connectedDeviceName = nil
+        connectedDeviceIdentifier = nil
+        targetIdentifier = nil
+        targetDeviceName = nil
+        updateStatus("Disconnected")
+    }
+
+    // MARK: - LED Commands, Heartbeat & Write Queue
+
+    func setLedOff() { queueWrite(.off) }
+    func setLedBlink() { queueWrite(.blink) }
+    func setLedSolidOn() { queueWrite(.solidOn) }
+    func sendHeartbeat() { queueWrite(.heartbeat) }
+
+    func queueWrite(_ command: BleCommand) {
+        queueLock.lock()
+        if pendingWrites.count >= Self.maxQueueSize {
+            pendingWrites.removeFirst()
+        }
+        pendingWrites.append(PendingWrite(command: command, retriesRemaining: Self.maxWriteRetries))
+        queueLock.unlock()
+
+        flushWriteQueue()
+    }
+
+    func flushWriteQueue() {
+        guard isConnected, let peripheral = activePeripheral, let characteristic = writableCharacteristic else {
+            return
+        }
+
+        queueLock.lock()
+        guard activeWrite == nil, !pendingWrites.isEmpty else {
+            queueLock.unlock()
+            return
+        }
+        let next = pendingWrites.removeFirst()
+        activeWrite = next
+        queueLock.unlock()
+
+        let writeType: CBCharacteristicWriteType = characteristic.properties.contains(.write)
+            ? .withResponse
+            : .withoutResponse
+
+        peripheral.writeValue(next.command.encodedData, for: characteristic, type: writeType)
+
+        if writeType == .withoutResponse {
+            queueLock.lock()
+            activeWrite = nil
+            queueLock.unlock()
+            DispatchQueue.main.async {
+                self.lastWriteSucceeded = true
+            }
+            flushWriteQueue()
+        }
+    }
+
+    func startHeartbeat() {
+        stopHeartbeat()
+        DispatchQueue.main.async {
+            self.heartbeatTimer = Timer.scheduledTimer(
+                withTimeInterval: Self.heartbeatIntervalSeconds,
+                repeats: true
+            ) { [weak self] _ in
+                guard let self, self.isConnected else { return }
+                self.queueWrite(.heartbeat)
+            }
+        }
+    }
+
+    func stopHeartbeat() {
+        heartbeatTimer?.invalidate()
+        heartbeatTimer = nil
+    }
+
+    // MARK: - Reconnect Scheduling
+
+    private func scheduleReconnect() {
+        guard autoReconnectEnabled else { return }
+        guard reconnectAttempt < Self.maxReconnectAttempts else {
+            updateStatus("Auto-reconnect paused after \(Self.maxReconnectAttempts) attempts")
+            return
+        }
+
+        reconnectAttempt += 1
+        let delay = Self.calculateBackoffDelaySeconds(attempt: reconnectAttempt)
+        updateStatus("Reconnecting (attempt \(reconnectAttempt)/\(Self.maxReconnectAttempts) in \(Int(delay))s)...")
+
+        reconnectWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.autoReconnectEnabled, !self.isConnected else { return }
+            if let peripheral = self.activePeripheral {
+                self.centralManager?.connect(peripheral, options: nil)
+            } else if let id = self.targetIdentifier {
+                _ = self.connectToSavedDevice(identifierOrMac: id, expectedName: self.targetDeviceName)
+            }
+        }
+        reconnectWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func updateStatus(_ text: String) {
+        if Thread.isMainThread {
+            statusMessage = text
+        } else {
+            DispatchQueue.main.async { self.statusMessage = text }
+        }
+    }
+
+    private func bluetoothStateDescription(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOn: return "Bluetooth Ready"
+        case .poweredOff: return "Bluetooth is powered off — turn on Bluetooth to connect"
+        case .unauthorized: return "Bluetooth permission denied in Settings"
+        case .unsupported: return "Bluetooth LE not supported on this device (Simulator)"
+        case .resetting: return "Bluetooth is resetting..."
+        case .unknown: return "Initializing Bluetooth..."
+        @unknown default: return "Bluetooth unavailable"
+        }
+    }
+}
+
+// MARK: - CBCentralManagerDelegate
+
+extension BleManager: CBCentralManagerDelegate {
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        DispatchQueue.main.async {
+            self.bluetoothState = central.state
+            if central.state == .poweredOn {
+                // Mirror Android BluetoothStateReceiver: auto-reconnect whenever Bluetooth toggles back on
+                if let saved = self.targetIdentifier ?? TokenManager.shared.getSavedEsp32Identifier(),
+                   !self.isConnected {
+                    let savedName = self.targetDeviceName ?? TokenManager.shared.getSavedEsp32Name()
+                    _ = self.connectToSavedDevice(identifierOrMac: saved, expectedName: savedName)
+                } else if !self.isConnected {
+                    self.statusMessage = "Bluetooth ready — scan to pair your ESP32"
+                }
+            } else {
+                self.isConnected = false
+                self.isScanning = false
+                self.statusMessage = self.bluetoothStateDescription(central.state)
+            }
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        if let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+           let peripheral = restored.first {
+            activePeripheral = peripheral
+            peripheral.delegate = self
+            autoReconnectEnabled = true
+            if peripheral.state == .connected {
+                isConnected = true
+                connectedDeviceName = peripheral.name ?? Self.defaultDeviceName
+                connectedDeviceIdentifier = peripheral.identifier.uuidString
+                peripheral.discoverServices([Self.serviceUUID])
+            }
+        }
+    }
+
+    func centralManager(
+        _ central: CBCentralManager,
+        didDiscover peripheral: CBPeripheral,
+        advertisementData: [String: Any],
+        rssi RSSI: NSNumber
+    ) {
+        let name = peripheral.name
+            ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
+            ?? "Unknown BLE Device"
+
+        let item = DiscoveredBleDevice(
+            id: peripheral.identifier,
+            name: name,
+            rssi: RSSI.intValue,
+            peripheral: peripheral
+        )
+
+        DispatchQueue.main.async {
+            if let idx = self.discoveredDevices.firstIndex(where: { $0.id == item.id }) {
+                self.discoveredDevices[idx] = item
+            } else {
+                self.discoveredDevices.append(item)
+            }
+        }
+
+        let matchesId = targetIdentifier?.caseInsensitiveCompare(peripheral.identifier.uuidString) == .orderedSame
+        let matchesName = targetDeviceName != nil && name.caseInsensitiveCompare(targetDeviceName!) == .orderedSame
+        if autoReconnectEnabled && (matchesId || matchesName) {
+            connect(peripheral: peripheral, enableAutoReconnect: true)
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        DispatchQueue.main.async {
+            self.isConnected = true
+            self.reconnectAttempt = 0
+            self.connectedDeviceName = peripheral.name ?? Self.defaultDeviceName
+            self.connectedDeviceIdentifier = peripheral.identifier.uuidString
+            self.statusMessage = "Connected to \(self.connectedDeviceName ?? Self.defaultDeviceName)"
+        }
+        startHeartbeat()
+        peripheral.discoverServices(nil)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        DispatchQueue.main.async {
+            self.isConnected = false
+            self.statusMessage = "Connection failed: \(error?.localizedDescription ?? "Unknown error")"
+        }
+        scheduleReconnect()
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        queueLock.lock()
+        if let active = activeWrite {
+            pendingWrites.insert(active, at: 0)
+            activeWrite = nil
+        }
+        queueLock.unlock()
+
+        stopHeartbeat()
+        DispatchQueue.main.async {
+            self.isConnected = false
+            self.writableCharacteristic = nil
+            self.statusMessage = "Disconnected from \(peripheral.name ?? Self.defaultDeviceName)"
+        }
+        scheduleReconnect()
+    }
+}
+
+// MARK: - CBPeripheralDelegate
+
+extension BleManager: CBPeripheralDelegate {
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard error == nil, let services = peripheral.services else { return }
+        for service in services {
+            peripheral.discoverCharacteristics(nil, for: service)
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard error == nil, let characteristics = service.characteristics else { return }
+        for characteristic in characteristics {
+            let isWritable = characteristic.properties.contains(.write) || characteristic.properties.contains(.writeWithoutResponse)
+            guard isWritable else { continue }
+
+            // Prefer exact FFE1 firmware characteristic, else auto-select first writable characteristic
+            if characteristic.uuid == Self.characteristicUUID || writableCharacteristic == nil {
+                writableCharacteristic = characteristic
+                if characteristic.uuid == Self.characteristicUUID {
+                    break
+                }
+            }
+        }
+        if writableCharacteristic != nil {
+            flushWriteQueue()
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        queueLock.lock()
+        let finished = activeWrite
+        activeWrite = nil
+
+        if error != nil, var retry = finished, retry.retriesRemaining > 0 {
+            retry.retriesRemaining -= 1
+            pendingWrites.insert(retry, at: 0)
+            queueLock.unlock()
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.writeRetryDelaySeconds) {
+                self.flushWriteQueue()
+            }
+            return
+        }
+        queueLock.unlock()
+
+        DispatchQueue.main.async {
+            self.lastWriteSucceeded = (error == nil)
+        }
+        flushWriteQueue()
+    }
+}

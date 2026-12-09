@@ -1,0 +1,52 @@
+# Blink for Apple (`PhoneappAPPLEPORT`) — Development Log
+
+A chronological engineering log documenting the full native Apple (Swift / SwiftUI / CoreBluetooth) port of **Blink** from the Android codebase ([Vitaminchilled/Phoneapp](https://github.com/Vitaminchilled/Phoneapp)).
+
+---
+
+## `v2.0.0-apple` — Complete Native iOS, iPadOS & Mac Port
+
+### 1. Android → Apple Architectural Mapping
+Every subsystem of the Android **Blink** platform was ported natively to Apple frameworks while preserving 100% REST API, ESP32 BLE GATT, mock dataset, and deep-blue visual identity parity:
+
+| Android Component | Native Apple Port | Notes |
+| :--- | :--- | :--- |
+| `Retrofit` + `OkHttp` (`ApiClient.kt`) | `URLSession` `async/await` (`ApiClient.swift`) | Identical 21 REST routes, Bearer JWT auth header, and auto-mock switch |
+| `MockBackendInterceptor.kt` | `MockBackendURLProtocol.swift` + `MockBackendStore` | Stateful in-memory 21-route `URLProtocol` with cross-role persistence |
+| `EncryptedSharedPreferences` / `TokenManager.kt` | Apple Keychain (`Security`) + `UserDefaults` (`TokenManager.swift`) | Stores JWT in Keychain with safe simulator/CI fallback |
+| `BleManager.kt` + `BleForegroundService.kt` + `BluetoothStateReceiver.kt` | `CoreBluetooth` `BleManager.swift` (`CBCentralManager` + State Restoration) | `bluetooth-central` background mode, auto-reconnect on `.poweredOn`, exponential backoff (`2s → 30s`), 20-item write-retry queue, 30s heartbeat timer |
+| `WorkManager` `NotificationSyncWorker.kt` | `BGTaskScheduler` `NotificationSyncManager.swift` | 15-minute `BGAppRefreshTask` + local `UNUserNotificationCenter` banners |
+| XML Layouts + Material 3 Deep-Blue Theme | SwiftUI (`BlinkTheme.swift`, `BlinkArtwork.swift`, 14 Views) | Exact Blink deep-blue palette (`#04123D` → `#0B5FFF` → `#00D4FF`), custom wave backdrops, vector logo, and 1024px AppIcon |
+| JUnit 4 + Robolectric | `XCTest` (`BlinkTests/`) | Covers all 21 mock routes, cross-role mutations, BLE encoding/backoff/queue, Keychain session, and URL switching |
+
+---
+
+### 2. Feature Completeness
+- **Authentication & Onboarding (`LoginView`, `RegisterView`, `ForgotPasswordSheet`):**
+  - Role-based routing (`FAN` → `FanDashboardView`, `ARTIST` → `ArtistDashboardView`, `ADMIN` → `AdminDashboardView`).
+  - One-tap **Quick Demo Sign-In** (`Fan`, `Artist`, `Admin`).
+  - Account creation (`FAN` / `ARTIST`) and 2-step Password Recovery (demo code `123456`).
+- **Blink Fan Hub (`FanDashboardView`):**
+  - **Alerts (`NotificationsView`):** Pull-to-refresh live alerts, unread cyan indicator dot, tap-to-mark-read LED clear, external CTA links.
+  - **My ESP32 (`Esp32View`):** CoreBluetooth scanner with RSSI, saved device auto-reconnect, **Save to Account**, **Forget ESP32** confirmation dialog, **Blink (`'1'`) / Solid On (`'2'`) / Off (`'0'`)** controls, and **Send Heartbeat Ping (`'H'`)**.
+  - **Artists (`SubscriptionsView`):** Subscribed artist list, **Join with Invite Code** sheet (`SOLAR-2026`, `LUNA-VIP`, `KAI-LIVE`, `AURORA-99`), and unsubscribe.
+- **Blink Studio (`ArtistDashboardView`):**
+  - **Broadcast (`BroadcastView`):** Alert composer with title, message, optional CTA link/label, and segmented `Blink` / `Solid On` / `Off` LED picker.
+  - **Invites (`InviteCodesView`):** Code generator with custom max uses and tap-to-copy via `UIPasteboard`.
+  - **Analytics (`ArtistAnalyticsView`):** 2×2 metric cards + live fan roster with ESP32 connection status badges.
+- **Blink Admin Console (`AdminDashboardView`):**
+  - **Verify (`ArtistVerificationView`):** Creator queue with single-tap **Approve** / **Revoke** actions.
+  - **Moderation (`ModerationView`):** Flagged broadcasts with **Dismiss** / **Remove Content** actions.
+  - **BLE Fleet (`BleTelemetryView`):** Active / Blinking / Solid On counters, 24h disconnects & write retries, and live admin audit/device event feed.
+
+---
+
+### 3. Hardware & CoreBluetooth Parity (`firmware/esp32_command_node.ino`)
+- Uses the exact same ESP32 firmware (`ESP32_Command_Node`, Service `0000FFE0-0000-1000-8000-00805F9B34FB`, Characteristic `0000FFE1-0000-1000-8000-00805F9B34FB`, ASCII commands `'0'`, `'1'`, `'2'`, `'H'`).
+- Handles Apple's CoreBluetooth privacy model gracefully: persists `CBPeripheral.identifier` (UUID) for direct retrieval via `retrievePeripherals(withIdentifiers:)` and falls back to scanning by `ESP32_Command_Node` name when loading a profile saved from Android.
+
+---
+
+### 4. XcodeGen & macOS GitHub Actions CI
+- Added `project.yml` (XcodeGen) targeting **iOS 17+ / iPadOS / Mac Catalyst** (`TARGETED_DEVICE_FAMILY: "1,2"`).
+- Added `.github/workflows/ios-ci.yml` on `macos-15` to automatically generate `Blink.xcodeproj`, compile the SwiftUI app, and execute the full `XCTest` suite on an iOS Simulator on every push.

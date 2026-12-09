@@ -1,0 +1,104 @@
+import SwiftUI
+
+struct BleTelemetryView: View {
+    @State private var summary: BleTelemetrySummary?
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                BlinkHeroBanner(
+                    kind: .telemetry,
+                    title: "BLE Fleet Telemetry",
+                    subtitle: "Live ESP32 node health, LED states & admin audit events"
+                )
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(BlinkColors.errorRed)
+                }
+
+                if let summary {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        telemetryPill(label: "Active", value: "\(summary.activeNodes)", color: BlinkColors.brandPrimary)
+                        telemetryPill(label: "Blinking", value: "\(summary.blinkingNodes)", color: BlinkColors.brandPulse)
+                        telemetryPill(label: "Solid On", value: "\(summary.solidOnNodes)", color: BlinkColors.successGreen)
+                    }
+
+                    HStack(spacing: 12) {
+                        Label("24h Disconnects: \(summary.disconnectsLast24h)", systemImage: "wifi.slash")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(BlinkColors.textSecondary)
+                        Spacer()
+                        Label("Write Retries: \(summary.writeRetriesLast24h)", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(BlinkColors.textSecondary)
+                    }
+                    .blinkCard(padding: 12)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Recent Events & Audit Log")
+                                .font(.headline)
+                                .foregroundStyle(BlinkColors.textPrimary)
+                            Spacer()
+                            Button("Refresh") {
+                                Task { await loadTelemetry() }
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(BlinkColors.brandPrimary)
+                        }
+
+                        ForEach(summary.recentEvents) { event in
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(event.eventType)
+                                        .font(.subheadline.weight(.semibold).monospaced())
+                                        .foregroundStyle(BlinkColors.textPrimary)
+                                    Text(event.macAddress)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(BlinkColors.textSecondary)
+                                }
+                                Spacer()
+                                Text(event.timestamp)
+                                    .font(.caption2)
+                                    .foregroundStyle(BlinkColors.textSecondary.opacity(0.85))
+                            }
+                            .padding(.vertical, 4)
+                            if event.id != summary.recentEvents.last?.id {
+                                Divider()
+                            }
+                        }
+                    }
+                    .blinkCard()
+                } else if isLoading {
+                    ProgressView("Loading telemetry...")
+                        .padding(.top, 32)
+                }
+            }
+            .padding(16)
+        }
+        .background(BlinkColors.surfaceBg)
+        .refreshable {
+            await loadTelemetry()
+        }
+        .task {
+            await loadTelemetry()
+        }
+    }
+
+    private func telemetryPill(label: String, value: String, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(BlinkColors.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .blinkCard(padding: 12)
+    }
+}
