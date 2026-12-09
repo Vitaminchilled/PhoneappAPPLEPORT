@@ -8,6 +8,7 @@ struct SubscriptionsView: View {
     @State private var isJoining = false
     @State private var sheetError: String?
     @State private var unsubscribingIds: Set<Int> = []
+    @State private var pendingUnsubscribeArtist: ArtistSummary?
     @State private var feedbackMessage: String?
     @State private var isError = false
 
@@ -80,7 +81,7 @@ struct SubscriptionsView: View {
                                 Spacer()
 
                                 Button(role: .destructive) {
-                                    Task { await unsubscribe(artist) }
+                                    pendingUnsubscribeArtist = artist
                                 } label: {
                                     Image(systemName: "trash")
                                         .font(.subheadline)
@@ -101,6 +102,25 @@ struct SubscriptionsView: View {
         }
         .task {
             await loadSubscriptions()
+        }
+        .confirmationDialog(
+            "Unsubscribe",
+            isPresented: Binding(
+                get: { pendingUnsubscribeArtist != nil },
+                set: { if !$0 { pendingUnsubscribeArtist = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingUnsubscribeArtist
+        ) { artist in
+            Button("Unsubscribe", role: .destructive) {
+                pendingUnsubscribeArtist = nil
+                Task { await unsubscribe(artist) }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingUnsubscribeArtist = nil
+            }
+        } message: { artist in
+            Text("Stop following \(artist.stageName)?")
         }
         .sheet(isPresented: $showJoinSheet) {
             NavigationStack {

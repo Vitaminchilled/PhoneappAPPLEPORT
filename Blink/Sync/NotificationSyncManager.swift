@@ -161,7 +161,7 @@ final class NotificationSyncManager {
 
     private func scheduleLocalBanner(for alert: NotificationItem, unreadCount: Int) async {
         let content = UNMutableNotificationContent()
-        content.title = alert.title
+        content.title = unreadCount == 1 ? alert.title : "\(unreadCount) new artist alerts"
         content.body = alert.message
         content.sound = .default
         content.badge = NSNumber(value: unreadCount)

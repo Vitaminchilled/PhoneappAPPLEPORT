@@ -35,10 +35,17 @@ final class ApiClient {
     private var overrideBaseUrl: String?
     private var forceMockMode: Bool?
 
-    init(tokenManager: TokenManager = .shared) {
+    init(
+        tokenManager: TokenManager = .shared,
+        protocolClasses: [AnyClass]? = nil
+    ) {
         self.tokenManager = tokenManager
         let config = URLSessionConfiguration.default
-        config.protocolClasses = [MockBackendURLProtocol.self] + (config.protocolClasses ?? [])
+        if let protocolClasses {
+            config.protocolClasses = protocolClasses
+        } else {
+            config.protocolClasses = [MockBackendURLProtocol.self] + (config.protocolClasses ?? [])
+        }
         config.timeoutIntervalForRequest = 20
         self.session = URLSession(configuration: config)
     }
@@ -165,7 +172,12 @@ final class ApiClient {
     }
 
     func forgetEsp32() async throws -> MessageResponse {
-        try await send(method: "DELETE", path: "fan/profile/esp32")
+        try await executeAllowingEmptyMessage(
+            method: "DELETE",
+            path: "fan/profile/esp32",
+            bodyData: nil,
+            fallbackMessage: "ESP32 unpaired"
+        )
     }
 
     // MARK: - Fan Notification Endpoints
@@ -175,7 +187,12 @@ final class ApiClient {
     }
 
     func markAsRead(notificationId: Int) async throws -> MessageResponse {
-        try await send(method: "PUT", path: "fan/notifications/\(notificationId)/read")
+        try await executeAllowingEmptyMessage(
+            method: "PUT",
+            path: "fan/notifications/\(notificationId)/read",
+            bodyData: nil,
+            fallbackMessage: "Marked as read"
+        )
     }
 
     // MARK: - Fan Subscription Endpoints
@@ -185,15 +202,22 @@ final class ApiClient {
     }
 
     func joinWithInviteCode(_ code: String) async throws -> MessageResponse {
-        try await send(
+        let data = try JSONEncoder().encode(InviteCodeRequest(inviteCode: code))
+        return try await executeAllowingEmptyMessage(
             method: "POST",
             path: "fan/subscriptions/join",
-            body: InviteCodeRequest(inviteCode: code)
+            bodyData: data,
+            fallbackMessage: "Joined artist"
         )
     }
 
     func unsubscribe(artistId: Int) async throws -> MessageResponse {
-        try await send(method: "DELETE", path: "fan/subscriptions/\(artistId)")
+        try await executeAllowingEmptyMessage(
+            method: "DELETE",
+            path: "fan/subscriptions/\(artistId)",
+            bodyData: nil,
+            fallbackMessage: "Unsubscribed"
+        )
     }
 
     // MARK: - Artist Dashboard Endpoints
@@ -237,10 +261,12 @@ final class ApiClient {
     }
 
     func submitModerationAction(itemId: Int, action: String) async throws -> MessageResponse {
-        try await send(
+        let data = try JSONEncoder().encode(ModerationActionRequest(action: action))
+        return try await executeAllowingEmptyMessage(
             method: "POST",
             path: "admin/moderation/\(itemId)/action",
-            body: ModerationActionRequest(action: action)
+            bodyData: data,
+            fallbackMessage: "Moderation action applied"
         )
     }
 
@@ -271,6 +297,37 @@ final class ApiClient {
         path: String,
         bodyData: Data?
     ) async throws -> ResponseType {
+        let data = try await performRawRequest(method: method, path: path, bodyData: bodyData)
+        do {
+            return try JSONDecoder().decode(ResponseType.self, from: data)
+        } catch {
+            throw ApiError.decodingError(error.localizedDescription)
+        }
+    }
+
+    /// Executes endpoints whose live AWS implementation may return 204 No Content or an empty 200 body
+    /// (matching Android `Response<Unit>`), while still decoding `MessageResponse` when present.
+    private func executeAllowingEmptyMessage(
+        method: String,
+        path: String,
+        bodyData: Data?,
+        fallbackMessage: String
+    ) async throws -> MessageResponse {
+        let data = try await performRawRequest(method: method, path: path, bodyData: bodyData)
+        guard !data.isEmpty else {
+            return MessageResponse(message: fallbackMessage)
+        }
+        if let decoded = try? JSONDecoder().decode(MessageResponse.self, from: data) {
+            return decoded
+        }
+        return MessageResponse(message: fallbackMessage)
+    }
+
+    private func performRawRequest(
+        method: String,
+        path: String,
+        bodyData: Data?
+    ) async throws -> Data {
         let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
         guard let url = URL(string: currentBaseUrl + cleanPath),
               let scheme = url.scheme?.lowercased(),
@@ -310,18 +367,12 @@ final class ApiClient {
             throw ApiError.networkError("Non-HTTP response received.")
         }
 
-        let decoder = JSONDecoder()
-
         guard (200...299).contains(http.statusCode) else {
-            let serverMsg = (try? decoder.decode(MessageResponse.self, from: data).message)
+            let serverMsg = (try? JSONDecoder().decode(MessageResponse.self, from: data).message)
                 ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             throw ApiError.httpError(statusCode: http.statusCode, message: serverMsg)
         }
 
-        do {
-            return try decoder.decode(ResponseType.self, from: data)
-        } catch {
-            throw ApiError.decodingError(error.localizedDescription)
-        }
+        return data
     }
 }

@@ -22,15 +22,18 @@ final class AppSessionStore: ObservableObject {
     private let tokenManager: TokenManager
     private let bleManager: BleManager
     private let syncManager: NotificationSyncManager
+    private let apiClient: ApiClient
 
     init(
         tokenManager: TokenManager = .shared,
         bleManager: BleManager = .shared,
-        syncManager: NotificationSyncManager = .shared
+        syncManager: NotificationSyncManager = .shared,
+        apiClient: ApiClient = .shared
     ) {
         self.tokenManager = tokenManager
         self.bleManager = bleManager
         self.syncManager = syncManager
+        self.apiClient = apiClient
         restoreSession()
     }
 
@@ -86,6 +89,29 @@ final class AppSessionStore: ObservableObject {
                 identifierOrMac: savedId,
                 expectedName: tokenManager.getSavedEsp32Name()
             )
+            return
+        }
+
+        // Mirror Android FanDashboardActivity.autoReconnectSavedEsp32():
+        // fetch remote profile when local ESP32 cache is empty so auto-reconnect starts immediately.
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let profile = try await self.apiClient.getFanProfile()
+                guard self.isAuthenticated, self.currentRole == .fan else { return }
+                if let mac = profile.esp32MacAddress?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !mac.isEmpty {
+                    self.tokenManager.saveEsp32(macOrIdentifier: mac, bluetoothName: profile.bluetoothName)
+                    if !self.bleManager.isConnected {
+                        _ = self.bleManager.connectToSavedDevice(
+                            identifierOrMac: mac,
+                            expectedName: profile.bluetoothName
+                        )
+                    }
+                }
+            } catch {
+                // Silent fallback: Esp32View still allows manual scanning and pairing
+            }
         }
     }
 }

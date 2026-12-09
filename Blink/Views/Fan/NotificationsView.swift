@@ -88,6 +88,7 @@ struct NotificationsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .blinkCard()
+        .opacity(alert.readStatus ? 0.65 : 1.0)
         .contentShape(Rectangle())
         .onTapGesture {
             if !alert.readStatus && !markingIds.contains(alert.notificationId) {

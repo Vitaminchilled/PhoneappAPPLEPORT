@@ -65,6 +65,8 @@ final class TokenManager {
         getToken() != nil
     }
 
+    /// Clears auth session and paired ESP32 metadata on logout while preserving custom API base URL config
+    /// (matching Android `TokenManager.clear()`).
     func clearSession() {
         lock.lock()
         defer { lock.unlock() }
@@ -72,6 +74,8 @@ final class TokenManager {
         defaults.removeObject(forKey: Keys.fallbackToken)
         defaults.removeObject(forKey: Keys.userId)
         defaults.removeObject(forKey: Keys.role)
+        defaults.removeObject(forKey: Keys.savedEsp32Mac)
+        defaults.removeObject(forKey: Keys.savedEsp32Name)
     }
 
     // MARK: - Saved ESP32 Hardware

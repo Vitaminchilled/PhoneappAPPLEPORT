@@ -44,5 +44,19 @@ final class TokenManagerTests: XCTestCase {
 
         tokenManager.saveApiBaseUrl("https://live.example.com/prod/")
         XCTAssertEqual(tokenManager.getApiBaseUrl(), "https://live.example.com/prod/")
+
+        // Session logout should clear token & paired ESP32 without wiping custom API base URL
+        tokenManager.saveSession(token: "tok_logout", userId: 7, role: "FAN")
+        tokenManager.saveEsp32(macOrIdentifier: "11:22:33:44:55:66", bluetoothName: "ESP32_Command_Node")
+        tokenManager.clearSession()
+
+        XCTAssertFalse(tokenManager.isLoggedIn())
+        XCTAssertNil(tokenManager.getToken())
+        XCTAssertNil(tokenManager.getSavedEsp32Identifier())
+        XCTAssertNil(tokenManager.getSavedEsp32Name())
+        XCTAssertEqual(tokenManager.getApiBaseUrl(), "https://live.example.com/prod/")
+
+        tokenManager.clearApiBaseUrl()
+        XCTAssertNil(tokenManager.getApiBaseUrl())
     }
 }

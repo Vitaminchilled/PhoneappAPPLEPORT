@@ -135,7 +135,12 @@ struct ArtistVerificationView: View {
 
         errorMessage = nil
         do {
-            let updated = try await ApiClient.shared.verifyArtist(artistId: artist.artistId, approved: approved)
+            let reason = approved ? "Approved by admin" : "Revoked by admin"
+            let updated = try await ApiClient.shared.verifyArtist(
+                artistId: artist.artistId,
+                approved: approved,
+                reason: reason
+            )
             if let idx = queue.firstIndex(where: { $0.artistId == artist.artistId }) {
                 queue[idx] = updated
             }

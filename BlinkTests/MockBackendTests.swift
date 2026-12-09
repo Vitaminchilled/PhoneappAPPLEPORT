@@ -160,4 +160,60 @@ final class MockBackendTests: XCTestCase {
             XCTAssertEqual(statusCode, 400)
         }
     }
+
+    func testInvalidLoginReturns401AndDuplicateRegistrationReturns409() async throws {
+        do {
+            _ = try await ApiClient.shared.login(email: "fan@mock.com", password: "wrong")
+            XCTFail("Expected 401 for wrong password")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 401)
+        }
+
+        do {
+            _ = try await ApiClient.shared.register(
+                username: "Duplicate Fan",
+                email: "fan@mock.com",
+                password: "password123",
+                role: "FAN"
+            )
+            XCTFail("Expected 409 for duplicate email")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 409)
+        }
+    }
+
+    func testNewFanRegistrationAppearsInArtistAnalyticsRoster() async throws {
+        let reg = try await ApiClient.shared.register(
+            username: "Taylor Wave",
+            email: "taylor@example.com",
+            password: "fanpass123",
+            role: "FAN"
+        )
+        XCTAssertEqual(reg.role, "FAN")
+
+        let analytics = try await ApiClient.shared.getArtistAnalytics()
+        XCTAssertTrue(analytics.fans.contains(where: { $0.displayName == "Taylor Wave" }))
+    }
+
+    func testSolidOnBroadcastAndForgetEsp32UpdateBleTelemetryCountersAndAuditEvents() async throws {
+        let beforeTelemetry = try await ApiClient.shared.getBleTelemetry()
+
+        _ = try await ApiClient.shared.broadcastNotification(
+            BroadcastRequest(
+                title: "Surprise Encore!",
+                message: "Jump back in for track #2",
+                linkUrl: "https://example.com/encore",
+                linkLabel: "Watch",
+                ledMode: "SOLID_ON"
+            )
+        )
+        let afterBroadcast = try await ApiClient.shared.getBleTelemetry()
+        XCTAssertEqual(afterBroadcast.solidOnNodes, beforeTelemetry.solidOnNodes + 1)
+        XCTAssertEqual(afterBroadcast.recentEvents.first?.eventType, "BROADCAST_SOLID_ON")
+
+        _ = try await ApiClient.shared.forgetEsp32()
+        let afterUnpair = try await ApiClient.shared.getBleTelemetry()
+        XCTAssertEqual(afterUnpair.activeNodes, beforeTelemetry.activeNodes - 1)
+        XCTAssertEqual(afterUnpair.recentEvents.first?.eventType, "DEVICE_UNPAIRED")
+    }
 }

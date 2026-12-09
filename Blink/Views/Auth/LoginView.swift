@@ -205,6 +205,16 @@ struct ForgotPasswordSheet: View {
                 .buttonStyle(BlinkPrimaryButtonStyle())
                 .disabled(isSubmitting)
 
+                if !stepTwo && !resetCompleted {
+                    Button("Already have a reset code?") {
+                        isError = false
+                        statusMessage = nil
+                        stepTwo = true
+                    }
+                    .buttonStyle(BlinkSecondaryButtonStyle(expands: true))
+                    .disabled(isSubmitting)
+                }
+
                 Spacer()
             }
             .padding(20)

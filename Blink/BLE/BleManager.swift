@@ -91,6 +91,7 @@ final class BleManager: NSObject, ObservableObject {
     private let queueLock = NSLock()
     private var pendingWrites: [PendingWrite] = []
     private var activeWrite: PendingWrite?
+    private var mostRecentQueuedCommand: BleCommand?
 
     private var scanStopWorkItem: DispatchWorkItem?
     private var reconnectWorkItem: DispatchWorkItem?
@@ -127,6 +128,12 @@ final class BleManager: NSObject, ObservableObject {
         queueLock.lock()
         defer { queueLock.unlock() }
         return pendingWrites.count
+    }
+
+    var lastQueuedCommand: BleCommand? {
+        queueLock.lock()
+        defer { queueLock.unlock() }
+        return mostRecentQueuedCommand
     }
 
     // MARK: - Scanning
@@ -274,6 +281,7 @@ final class BleManager: NSObject, ObservableObject {
         queueLock.lock()
         pendingWrites.removeAll()
         activeWrite = nil
+        mostRecentQueuedCommand = nil
         queueLock.unlock()
 
         onMain {
@@ -312,6 +320,7 @@ final class BleManager: NSObject, ObservableObject {
             pendingWrites.removeFirst()
         }
         pendingWrites.append(PendingWrite(command: command, retriesRemaining: Self.maxWriteRetries))
+        mostRecentQueuedCommand = command
         queueLock.unlock()
 
         flushWriteQueue()

@@ -7,6 +7,7 @@ struct RegisterView: View {
     @State private var username = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var confirmPassword = ""
     @State private var selectedRole: UserRole = .fan
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -40,6 +41,9 @@ struct RegisterView: View {
                                 .blinkInputField()
 
                             SecureField("Password (min 6 characters)", text: $password)
+                                .blinkInputField()
+
+                            SecureField("Confirm password", text: $confirmPassword)
                                 .blinkInputField()
 
                             VStack(alignment: .leading, spacing: 6) {
@@ -100,6 +104,10 @@ struct RegisterView: View {
         }
         guard password.count >= 6 else {
             errorMessage = "Password must be at least 6 characters."
+            return
+        }
+        guard password == confirmPassword else {
+            errorMessage = "Passwords do not match."
             return
         }
 
