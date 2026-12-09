@@ -94,14 +94,19 @@ extension View {
 struct BlinkPrimaryButtonStyle: ButtonStyle {
     var backgroundColor: Color = BlinkColors.brandPrimary
 
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> Body {
         Body(configuration: configuration, backgroundColor: backgroundColor)
     }
 
-    private struct Body: View {
+    struct Body: View {
         let configuration: Configuration
         let backgroundColor: Color
         @Environment(\.isEnabled) private var isEnabled
+
+        init(configuration: Configuration, backgroundColor: Color) {
+            self.configuration = configuration
+            self.backgroundColor = backgroundColor
+        }
 
         var body: some View {
             configuration.label
@@ -125,15 +130,21 @@ struct BlinkSecondaryButtonStyle: ButtonStyle {
     var tint: Color = BlinkColors.brandPrimary
     var expands: Bool = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> Body {
         Body(configuration: configuration, tint: tint, expands: expands)
     }
 
-    private struct Body: View {
+    struct Body: View {
         let configuration: Configuration
         let tint: Color
         let expands: Bool
         @Environment(\.isEnabled) private var isEnabled
+
+        init(configuration: Configuration, tint: Color, expands: Bool) {
+            self.configuration = configuration
+            self.tint = tint
+            self.expands = expands
+        }
 
         var body: some View {
             configuration.label
