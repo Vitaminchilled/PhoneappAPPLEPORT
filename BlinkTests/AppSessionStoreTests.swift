@@ -108,4 +108,24 @@ final class AppSessionStoreTests: XCTestCase {
         XCTAssertEqual(tokenManager.getSavedEsp32Identifier(), "AA:BB:CC:11:22:33")
         XCTAssertEqual(tokenManager.getSavedEsp32Name(), "ESP32_Command_Node")
     }
+
+    @MainActor
+    func testRestoreSessionClearsExpiredOrCorruptedJwtAndRoutesToLogin() {
+        let header = Data(#"{"alg":"HS256","typ":"JWT"}"#.utf8).base64EncodedString()
+        let pastExp = Int(Date().timeIntervalSince1970) - 120
+        let expiredPayload = Data("{\"sub\":\"1\",\"exp\":\(pastExp)}".utf8).base64EncodedString()
+        let expiredJwt = "\(header).\(expiredPayload).sig"
+
+        tokenManager.saveSession(token: expiredJwt, userId: 1, role: "FAN")
+        let store = AppSessionStore(
+            tokenManager: tokenManager,
+            bleManager: bleManager,
+            syncManager: syncManager,
+            apiClient: apiClient
+        )
+
+        XCTAssertFalse(store.isAuthenticated)
+        XCTAssertNil(tokenManager.getToken())
+        XCTAssertNil(tokenManager.getRole())
+    }
 }

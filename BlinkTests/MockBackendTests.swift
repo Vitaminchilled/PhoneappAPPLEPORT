@@ -216,4 +216,31 @@ final class MockBackendTests: XCTestCase {
         XCTAssertEqual(afterUnpair.activeNodes, beforeTelemetry.activeNodes - 1)
         XCTAssertEqual(afterUnpair.recentEvents.first?.eventType, "DEVICE_UNPAIRED")
     }
+
+    func testUnsubscribeClearsAssociatedUnreadAlertsAndSupportsPrdModelsAndDateFormatting() async throws {
+        // Artist 4 (Echo Pulse) has unread notification 102 and read notification 106
+        let beforeAlerts = try await ApiClient.shared.getNotifications()
+        XCTAssertTrue(beforeAlerts.contains(where: { $0.notificationId == 102 && !$0.readStatus }))
+        XCTAssertEqual(beforeAlerts.first(where: { $0.notificationId == 102 })?.artistName, "Echo Pulse")
+
+        _ = try await ApiClient.shared.unsubscribe(artistId: 4)
+        let afterAlerts = try await ApiClient.shared.getNotifications()
+        XCTAssertFalse(afterAlerts.contains(where: { $0.notificationId == 102 }))
+        XCTAssertTrue(afterAlerts.contains(where: { $0.notificationId == 106 }))
+
+        // Verify flexible Codable decoding for PRD schema aliases (id, isRead, actionUrl, esp32DeviceName)
+        let prdNotifJson = Data(#"{"id":77,"artistName":"DJ Nova","artistAvatarUrl":"https://example.com/a.png","title":"Drop","message":"Out now","actionUrl":"https://example.com/drop","createdAt":"2026-12-08T20:15:00Z","isRead":false}"#.utf8)
+        let decodedNotif = try JSONDecoder().decode(NotificationItem.self, from: prdNotifJson)
+        XCTAssertEqual(decodedNotif.notificationId, 77)
+        XCTAssertEqual(decodedNotif.artistName, "DJ Nova")
+        XCTAssertEqual(decodedNotif.linkUrl, "https://example.com/drop")
+        XCTAssertFalse(decodedNotif.readStatus)
+
+        let prdProfileJson = Data(#"{"fanId":9,"displayName":"Fan","esp32MacAddress":"AA:BB:CC:11:22:33","esp32DeviceName":"ESP32_Command_Node"}"#.utf8)
+        let decodedProfile = try JSONDecoder().decode(FanProfile.self, from: prdProfileJson)
+        XCTAssertEqual(decodedProfile.bluetoothName, "ESP32_Command_Node")
+
+        XCTAssertEqual(BlinkDateFormatter.formatAlertTimestamp("2026-12-08 20:15"), "Dec 08, 2026 20:15")
+        XCTAssertEqual(BlinkDateFormatter.formatAlertTimestamp("Just now"), "Just now")
+    }
 }

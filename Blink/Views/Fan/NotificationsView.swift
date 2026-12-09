@@ -68,11 +68,30 @@ struct NotificationsView: View {
                 Spacer()
             }
 
+            if let artistName = alert.artistName, !artistName.isEmpty {
+                HStack(spacing: 6) {
+                    if let avatarUrl = validWebURL(from: alert.artistAvatarUrl) {
+                        AsyncImage(url: avatarUrl) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "music.mic")
+                                .font(.caption2)
+                                .foregroundStyle(BlinkColors.brandPrimary)
+                        }
+                        .frame(width: 18, height: 18)
+                        .clipShape(Circle())
+                    }
+                    Text(artistName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(BlinkColors.brandPrimary)
+                }
+            }
+
             Text(alert.message)
                 .font(.subheadline)
                 .foregroundStyle(BlinkColors.textSecondary)
 
-            Text(alert.createdAt)
+            Text(BlinkDateFormatter.formatAlertTimestamp(alert.createdAt))
                 .font(.caption)
                 .foregroundStyle(BlinkColors.textSecondary.opacity(0.8))
 

@@ -59,4 +59,39 @@ final class TokenManagerTests: XCTestCase {
         tokenManager.clearApiBaseUrl()
         XCTAssertNil(tokenManager.getApiBaseUrl())
     }
+
+    func testJwtExpiryAndCorruptionValidation() {
+        let header = Data(#"{"alg":"HS256","typ":"JWT"}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+
+        let futureExp = Int(Date().timeIntervalSince1970) + 3600
+        let validPayload = Data("{\"sub\":\"1\",\"role\":\"FAN\",\"exp\":\(futureExp)}".utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let validJwt = "\(header).\(validPayload).signature"
+        XCTAssertFalse(TokenManager.isTokenExpiredOrCorrupted(validJwt))
+
+        let pastExp = Int(Date().timeIntervalSince1970) - 60
+        let expiredPayload = Data("{\"sub\":\"1\",\"role\":\"FAN\",\"exp\":\(pastExp)}".utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let expiredJwt = "\(header).\(expiredPayload).signature"
+        XCTAssertTrue(TokenManager.isTokenExpiredOrCorrupted(expiredJwt))
+
+        XCTAssertTrue(TokenManager.isTokenExpiredOrCorrupted("malformed.jwt"))
+        XCTAssertTrue(TokenManager.isTokenExpiredOrCorrupted("a.not_valid_json_base64.c"))
+        XCTAssertFalse(TokenManager.isTokenExpiredOrCorrupted("mock_fan_token_1"))
+
+        tokenManager.saveSession(token: expiredJwt, userId: 1, role: "FAN")
+        XCTAssertFalse(tokenManager.isLoggedIn())
+
+        tokenManager.saveSession(token: validJwt, userId: 1, role: "FAN")
+        XCTAssertTrue(tokenManager.isLoggedIn())
+    }
 }

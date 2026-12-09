@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -23,6 +24,7 @@ final class AppSessionStore: ObservableObject {
     private let bleManager: BleManager
     private let syncManager: NotificationSyncManager
     private let apiClient: ApiClient
+    private var sessionExpiredCancellable: AnyCancellable?
 
     init(
         tokenManager: TokenManager = .shared,
@@ -34,13 +36,32 @@ final class AppSessionStore: ObservableObject {
         self.bleManager = bleManager
         self.syncManager = syncManager
         self.apiClient = apiClient
+        self.sessionExpiredCancellable = NotificationCenter.default
+            .publisher(for: .blinkSessionExpired)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.isAuthenticated else { return }
+                self.logout()
+            }
         restoreSession()
     }
 
     func restoreSession() {
-        if tokenManager.isLoggedIn(),
-           let roleStr = tokenManager.getRole(),
-           let role = UserRole(rawValue: roleStr.uppercased()) {
+        guard let token = tokenManager.getToken() else {
+            isAuthenticated = false
+            return
+        }
+
+        if TokenManager.isTokenExpiredOrCorrupted(token) {
+            tokenManager.clearSession()
+            isAuthenticated = false
+            currentUserId = 0
+            currentRole = .fan
+            return
+        }
+
+        if let roleStr = tokenManager.getRole(),
+           let role = UserRole(rawValue: roleStr.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) {
             currentRole = role
             currentUserId = tokenManager.getUserId()
             isAuthenticated = true
@@ -48,7 +69,10 @@ final class AppSessionStore: ObservableObject {
                 startFanBackgroundServices()
             }
         } else {
+            tokenManager.clearSession()
             isAuthenticated = false
+            currentUserId = 0
+            currentRole = .fan
         }
     }
 

@@ -31,7 +31,7 @@ struct SubscriptionsView: View {
                     }
                     .buttonStyle(BlinkPrimaryButtonStyle())
 
-                    Text("Demo codes: SOLAR-2026 • LUNA-VIP • KAI-LIVE • AURORA-99")
+                    Text("Long-press an artist or tap the trash icon to unsubscribe • Demo codes: SOLAR-2026 • LUNA-VIP • KAI-LIVE • AURORA-99")
                         .font(.caption)
                         .foregroundStyle(BlinkColors.textSecondary)
                 }
@@ -60,8 +60,22 @@ struct SubscriptionsView: View {
                                     Circle()
                                         .fill(BlinkColors.brandPrimaryContainer)
                                         .frame(width: 44, height: 44)
-                                    Image(systemName: "music.note")
-                                        .foregroundStyle(BlinkColors.brandPrimary)
+                                    if let picStr = artist.profilePicture,
+                                       let picUrl = URL(string: picStr),
+                                       let scheme = picUrl.scheme?.lowercased(),
+                                       scheme == "http" || scheme == "https" {
+                                        AsyncImage(url: picUrl) { image in
+                                            image.resizable().scaledToFill()
+                                        } placeholder: {
+                                            Image(systemName: "music.note")
+                                                .foregroundStyle(BlinkColors.brandPrimary)
+                                        }
+                                        .frame(width: 44, height: 44)
+                                        .clipShape(Circle())
+                                    } else {
+                                        Image(systemName: "music.note")
+                                            .foregroundStyle(BlinkColors.brandPrimary)
+                                    }
                                 }
 
                                 VStack(alignment: .leading, spacing: 3) {
@@ -90,6 +104,12 @@ struct SubscriptionsView: View {
                                 .disabled(unsubscribingIds.contains(artist.artistId))
                             }
                             .blinkCard()
+                            .contentShape(Rectangle())
+                            .onLongPressGesture {
+                                if !unsubscribingIds.contains(artist.artistId) {
+                                    pendingUnsubscribeArtist = artist
+                                }
+                            }
                         }
                     }
                 }
@@ -104,7 +124,7 @@ struct SubscriptionsView: View {
             await loadSubscriptions()
         }
         .confirmationDialog(
-            "Unsubscribe",
+            pendingUnsubscribeArtist.map { "Unsubscribe from \($0.stageName)?" } ?? "Unsubscribe",
             isPresented: Binding(
                 get: { pendingUnsubscribeArtist != nil },
                 set: { if !$0 { pendingUnsubscribeArtist = nil } }
@@ -120,7 +140,7 @@ struct SubscriptionsView: View {
                 pendingUnsubscribeArtist = nil
             }
         } message: { artist in
-            Text("Stop following \(artist.stageName)?")
+            Text("Stop following \(artist.stageName) and clear their unread alerts?")
         }
         .sheet(isPresented: $showJoinSheet) {
             NavigationStack {

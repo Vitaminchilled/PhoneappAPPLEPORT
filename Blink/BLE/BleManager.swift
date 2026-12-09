@@ -29,6 +29,12 @@ enum BleCommand: UInt8, Equatable {
     }
 }
 
+enum BleConnectionState: String, Equatable {
+    case disconnected = "Disconnected"
+    case connecting = "Connecting"
+    case connected = "Connected"
+}
+
 struct DiscoveredBleDevice: Identifiable, Equatable {
     let id: UUID
     let name: String
@@ -49,6 +55,10 @@ final class BleManager: NSObject, ObservableObject {
     static let defaultDeviceName = "ESP32_Command_Node"
     static let serviceUUID = CBUUID(string: "0000FFE0-0000-1000-8000-00805F9B34FB")
     static let characteristicUUID = CBUUID(string: "0000FFE1-0000-1000-8000-00805F9B34FB")
+    static let customSpecServiceUUID = CBUUID(string: "19B10000-E8F2-537E-4F6C-D104768A1214")
+    static let customSpecCharacteristicUUID = CBUUID(string: "19B10001-E8F2-537E-4F6C-D104768A1214")
+    static let supportedServiceUUIDs: [CBUUID] = [serviceUUID, customSpecServiceUUID]
+    static let supportedCharacteristicUUIDs: [CBUUID] = [characteristicUUID, customSpecCharacteristicUUID]
     static let restoreIdentifier = "com.vitaminchilled.blink.ble.central"
 
     static let maxWriteRetries = 3
@@ -70,12 +80,14 @@ final class BleManager: NSObject, ObservableObject {
     @Published private(set) var bluetoothState: CBManagerState = .unknown
     @Published private(set) var isScanning: Bool = false
     @Published private(set) var isConnected: Bool = false
+    @Published private(set) var connectionState: BleConnectionState = .disconnected
     @Published private(set) var connectedDeviceName: String?
     @Published private(set) var connectedDeviceIdentifier: String?
     @Published private(set) var statusMessage: String = "Ready to scan for ESP32"
     @Published private(set) var discoveredDevices: [DiscoveredBleDevice] = []
     @Published private(set) var lastWriteSucceeded: Bool?
     @Published private(set) var reconnectAttempt: Int = 0
+    @Published var filterEsp32Only: Bool = true
 
     // MARK: - Internal State
 
@@ -219,6 +231,7 @@ final class BleManager: NSObject, ObservableObject {
             self.reconnectWorkItem?.cancel()
             self.reconnectWorkItem = nil
 
+            self.connectionState = .connecting
             self.statusMessage = "Connecting to \(peripheral.name ?? Self.defaultDeviceName)..."
             self.centralManager?.connect(peripheral, options: nil)
         }
@@ -261,8 +274,8 @@ final class BleManager: NSObject, ObservableObject {
                 }
             }
 
-            // Check already-connected peripherals exposing the Blink FFE0 service
-            let connected = central.retrieveConnectedPeripherals(withServices: [Self.serviceUUID])
+            // Check already-connected peripherals exposing either supported Blink GATT service
+            let connected = central.retrieveConnectedPeripherals(withServices: Self.supportedServiceUUIDs)
             if let peripheral = connected.first {
                 self.connect(
                     peripheral: peripheral,
@@ -299,6 +312,7 @@ final class BleManager: NSObject, ObservableObject {
             self.writableCharacteristic = nil
             self.hasAttemptedFallbackServiceDiscovery = false
             self.isConnected = false
+            self.connectionState = .disconnected
             self.connectedDeviceName = nil
             self.connectedDeviceIdentifier = nil
             self.targetIdentifier = nil
@@ -392,6 +406,7 @@ final class BleManager: NSObject, ObservableObject {
 
             self.reconnectAttempt += 1
             let delay = Self.calculateBackoffDelaySeconds(attempt: self.reconnectAttempt)
+            self.connectionState = .connecting
             self.statusMessage = "Reconnecting (attempt \(self.reconnectAttempt)/\(Self.maxReconnectAttempts) in \(Int(delay))s)..."
 
             self.reconnectWorkItem?.cancel()
@@ -473,6 +488,7 @@ extension BleManager: CBCentralManagerDelegate {
                 self.stopHeartbeat()
                 self.writableCharacteristic = nil
                 self.isConnected = false
+                self.connectionState = .disconnected
                 self.isScanning = false
                 self.statusMessage = self.bluetoothStateDescription(central.state)
             }
@@ -490,14 +506,46 @@ extension BleManager: CBCentralManagerDelegate {
                 self.targetDeviceName = peripheral.name ?? Self.defaultDeviceName
                 if peripheral.state == .connected {
                     self.isConnected = true
+                    self.connectionState = .connected
                     self.connectedDeviceName = peripheral.name ?? Self.defaultDeviceName
                     self.connectedDeviceIdentifier = peripheral.identifier.uuidString
                     self.statusMessage = "Connected to \(self.connectedDeviceName ?? Self.defaultDeviceName)"
                     self.startHeartbeat()
-                    peripheral.discoverServices([Self.serviceUUID])
+                    peripheral.discoverServices(Self.supportedServiceUUIDs)
                 }
             }
         }
+    }
+
+    /// Returns true if an advertised peripheral matches ESP32_Command_Node or either Blink GATT service UUID.
+    static func matchesBlinkPeripheral(
+        name: String?,
+        advertisedServiceUUIDs: [CBUUID]?,
+        targetIdentifier: String? = nil,
+        peripheralIdentifier: UUID? = nil,
+        targetName: String? = nil
+    ) -> Bool {
+        if let targetIdentifier, let peripheralIdentifier,
+           targetIdentifier.caseInsensitiveCompare(peripheralIdentifier.uuidString) == .orderedSame {
+            return true
+        }
+        if let advertisedServiceUUIDs,
+           advertisedServiceUUIDs.contains(where: { Self.supportedServiceUUIDs.contains($0) }) {
+            return true
+        }
+        if let name {
+            if name.caseInsensitiveCompare(Self.defaultDeviceName) == .orderedSame {
+                return true
+            }
+            if let targetName, name.caseInsensitiveCompare(targetName) == .orderedSame {
+                return true
+            }
+            let lower = name.lowercased()
+            if lower.contains("esp32") || lower.contains("blink") {
+                return true
+            }
+        }
+        return false
     }
 
     func centralManager(
@@ -506,9 +554,10 @@ extension BleManager: CBCentralManagerDelegate {
         advertisementData: [String: Any],
         rssi RSSI: NSNumber
     ) {
-        let name = peripheral.name
+        let advertisedName = peripheral.name
             ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
-            ?? "Unknown BLE Device"
+        let name = advertisedName ?? "Unknown BLE Device"
+        let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]
 
         let item = DiscoveredBleDevice(
             id: peripheral.identifier,
@@ -518,10 +567,19 @@ extension BleManager: CBCentralManagerDelegate {
         )
 
         onMain {
-            if let idx = self.discoveredDevices.firstIndex(where: { $0.id == item.id }) {
-                self.discoveredDevices[idx] = item
-            } else {
-                self.discoveredDevices.append(item)
+            let isBlinkNode = Self.matchesBlinkPeripheral(
+                name: advertisedName,
+                advertisedServiceUUIDs: advertisedServices,
+                targetIdentifier: self.targetIdentifier,
+                peripheralIdentifier: peripheral.identifier,
+                targetName: self.targetDeviceName
+            )
+            if !self.filterEsp32Only || isBlinkNode {
+                if let idx = self.discoveredDevices.firstIndex(where: { $0.id == item.id }) {
+                    self.discoveredDevices[idx] = item
+                } else {
+                    self.discoveredDevices.append(item)
+                }
             }
 
             let matchesId = self.targetIdentifier?.caseInsensitiveCompare(peripheral.identifier.uuidString) == .orderedSame
@@ -537,19 +595,21 @@ extension BleManager: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         onMain {
             self.isConnected = true
+            self.connectionState = .connected
             self.reconnectAttempt = 0
             self.hasAttemptedFallbackServiceDiscovery = false
             self.connectedDeviceName = peripheral.name ?? Self.defaultDeviceName
             self.connectedDeviceIdentifier = peripheral.identifier.uuidString
             self.statusMessage = "Connected to \(self.connectedDeviceName ?? Self.defaultDeviceName)"
             self.startHeartbeat()
-            peripheral.discoverServices([Self.serviceUUID])
+            peripheral.discoverServices(Self.supportedServiceUUIDs)
         }
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         onMain {
             self.isConnected = false
+            self.connectionState = .disconnected
             self.writableCharacteristic = nil
             self.statusMessage = "Connection failed: \(error?.localizedDescription ?? "Unknown error")"
             self.scheduleReconnect()
@@ -567,6 +627,7 @@ extension BleManager: CBCentralManagerDelegate {
         onMain {
             self.stopHeartbeat()
             self.isConnected = false
+            self.connectionState = .disconnected
             self.writableCharacteristic = nil
             self.statusMessage = "Disconnected from \(peripheral.name ?? Self.defaultDeviceName)"
             self.scheduleReconnect()
@@ -582,7 +643,7 @@ extension BleManager: CBPeripheralDelegate {
         guard peripheral == activePeripheral, error == nil else { return }
         let services = peripheral.services ?? []
 
-        if let preferredService = services.first(where: { $0.uuid == Self.serviceUUID }) {
+        if let preferredService = services.first(where: { Self.supportedServiceUUIDs.contains($0.uuid) }) {
             peripheral.discoverCharacteristics(nil, for: preferredService)
             return
         }
@@ -604,10 +665,11 @@ extension BleManager: CBPeripheralDelegate {
             let isWritable = characteristic.properties.contains(.write) || characteristic.properties.contains(.writeWithoutResponse)
             guard isWritable else { continue }
 
-            // Prefer exact FFE1 firmware characteristic, else auto-select first writable characteristic
-            if characteristic.uuid == Self.characteristicUUID || writableCharacteristic == nil {
+            // Prefer exact firmware characteristic (FFE1 or 19B10001), else auto-select first writable characteristic
+            let isPreferred = Self.supportedCharacteristicUUIDs.contains(characteristic.uuid)
+            if isPreferred || writableCharacteristic == nil {
                 writableCharacteristic = characteristic
-                if characteristic.uuid == Self.characteristicUUID {
+                if isPreferred {
                     break
                 }
             }

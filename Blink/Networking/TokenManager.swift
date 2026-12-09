@@ -31,6 +31,43 @@ final class TokenManager {
 
     // MARK: - Auth Session
 
+    /// Validates whether a stored token is an expired or malformed JWT.
+    /// Non-JWT opaque/demo tokens (without '.' segments) are treated as valid while non-empty.
+    static func isTokenExpiredOrCorrupted(_ token: String, now: Date = Date()) -> Bool {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return true }
+        guard trimmed.contains(".") else { return false }
+
+        let segments = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count == 3,
+              !segments[0].isEmpty,
+              !segments[1].isEmpty,
+              !segments[2].isEmpty else {
+            return true
+        }
+
+        var base64 = String(segments[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let remainder = base64.count % 4
+        if remainder != 0 {
+            base64 += String(repeating: "=", count: 4 - remainder)
+        }
+
+        guard let payloadData = Data(base64Encoded: base64),
+              let json = try? JSONSerialization.jsonObject(with: payloadData) as? [String: Any] else {
+            return true
+        }
+
+        if let exp = json["exp"] as? TimeInterval {
+            return now.timeIntervalSince1970 >= exp
+        }
+        if let expInt = json["exp"] as? Int {
+            return now.timeIntervalSince1970 >= TimeInterval(expInt)
+        }
+        return false
+    }
+
     func saveSession(token: String, userId: Int, role: String) {
         lock.lock()
         defer { lock.unlock() }
@@ -62,7 +99,8 @@ final class TokenManager {
     }
 
     func isLoggedIn() -> Bool {
-        getToken() != nil
+        guard let token = getToken() else { return false }
+        return !Self.isTokenExpiredOrCorrupted(token)
     }
 
     /// Clears auth session and paired ESP32 metadata on logout while preserving custom API base URL config

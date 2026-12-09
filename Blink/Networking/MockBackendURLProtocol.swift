@@ -76,6 +76,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 101,
                 artistId: 2,
+                artistName: "DJ Nova",
                 title: "Live Studio Stream Starting!",
                 message: "DJ Nova just went live with a new modular synth set.",
                 linkUrl: "https://example.com/live",
@@ -87,6 +88,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 102,
                 artistId: 4,
+                artistName: "Echo Pulse",
                 title: "Limited Vinyl Pre-Order Open",
                 message: "Echo Pulse dropped 250 signed pressings for subscribers.",
                 linkUrl: "https://example.com/vinyl",
@@ -98,6 +100,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 104,
                 artistId: 7,
+                artistName: "Midnight Drift",
                 title: "Secret Rooftop Set Tonight",
                 message: "Midnight Drift is unlocking 40 VIP wristbands at 9 PM.",
                 linkUrl: "https://example.com/rooftop",
@@ -109,6 +112,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 105,
                 artistId: 2,
+                artistName: "DJ Nova",
                 title: "New Analog Synth Pack Released",
                 message: "Download 32 studio stems free for Blink subscribers.",
                 linkUrl: "https://example.com/stems",
@@ -120,6 +124,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 106,
                 artistId: 4,
+                artistName: "Echo Pulse",
                 title: "Soundcheck Behind-the-Scenes",
                 message: "Echo Pulse shared rehearsal photos from Tokyo Dome.",
                 linkUrl: nil,
@@ -131,6 +136,7 @@ final class MockBackendStore {
             NotificationItem(
                 notificationId: 103,
                 artistId: 2,
+                artistName: "DJ Nova",
                 title: "Welcome to Blink ESP32 Alerts",
                 message: "Pair your ESP32_Command_Node to blink when artists go live.",
                 linkUrl: nil,
@@ -271,6 +277,7 @@ final class MockBackendStore {
         }
         if upperMethod == "DELETE", let artistId = matchIntSegment(path, prefix: "/fan/subscriptions/", suffix: "") {
             subscriptions.removeAll { $0.artistId == artistId }
+            notifications.removeAll { $0.artistId == artistId && !$0.readStatus }
             return respond(200, MessageResponse(message: "Unsubscribed"))
         }
 
@@ -456,6 +463,7 @@ final class MockBackendStore {
         let newNotif = NotificationItem(
             notificationId: nextNotificationId,
             artistId: 2,
+            artistName: "DJ Nova",
             title: req.title,
             message: req.message,
             linkUrl: req.linkUrl,

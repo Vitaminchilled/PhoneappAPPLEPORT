@@ -15,6 +15,33 @@ struct Esp32View: View {
         !(savedMac?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 
+    private var isPairedAndConnected: Bool {
+        guard bleManager.isConnected, hasSavedDevice else { return false }
+        if let saved = savedMac, let activeId = bleManager.connectedDeviceIdentifier,
+           saved.caseInsensitiveCompare(activeId) == .orderedSame {
+            return true
+        }
+        return bleManager.connectedDeviceName?.caseInsensitiveCompare(savedName ?? BleManager.defaultDeviceName) == .orderedSame
+    }
+
+    private var connectionBadgeTitle: String {
+        if isPairedAndConnected {
+            return "Paired and Connected"
+        }
+        return bleManager.connectionState.rawValue
+    }
+
+    private var connectionBadgeColors: (bg: Color, fg: Color) {
+        switch bleManager.connectionState {
+        case .connected:
+            return (BlinkColors.successContainer, BlinkColors.successGreen)
+        case .connecting:
+            return (BlinkColors.brandAccentContainer, BlinkColors.brandAccentDark)
+        case .disconnected:
+            return (BlinkColors.brandPrimaryContainer, BlinkColors.textSecondary)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -25,11 +52,28 @@ struct Esp32View: View {
                         title: "My ESP32 Beacon",
                         subtitle: bleManager.statusMessage
                     )
-                    if let savedMac, !savedMac.isEmpty {
-                        HStack {
-                            Label("Saved: \(savedName ?? BleManager.defaultDeviceName)", systemImage: "checkmark.seal.fill")
+                    HStack(spacing: 8) {
+                        Text(connectionBadgeTitle)
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(connectionBadgeColors.bg)
+                            .foregroundStyle(connectionBadgeColors.fg)
+                            .clipShape(Capsule())
+                        Spacer()
+                        if let savedMac, !savedMac.isEmpty {
+                            Label(savedName ?? BleManager.defaultDeviceName, systemImage: "checkmark.seal.fill")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(BlinkColors.brandPrimary)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+
+                    if let savedMac, !savedMac.isEmpty {
+                        HStack {
+                            Text("Saved Device ID")
+                                .font(.caption2)
+                                .foregroundStyle(BlinkColors.textSecondary)
                             Spacer()
                             Text(savedMac)
                                 .font(.caption.monospaced())
@@ -56,9 +100,18 @@ struct Esp32View: View {
 
                 // Discovered Devices Card
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Nearby BLE Devices")
-                        .font(.headline)
-                        .foregroundStyle(BlinkColors.textPrimary)
+                    HStack {
+                        Text("Nearby BLE Devices")
+                            .font(.headline)
+                            .foregroundStyle(BlinkColors.textPrimary)
+                        Spacer()
+                        Toggle("ESP32 only", isOn: $bleManager.filterEsp32Only)
+                            .labelsHidden()
+                            .tint(BlinkColors.brandPrimary)
+                        Text("ESP32 only")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(BlinkColors.textSecondary)
+                    }
 
                     if bleManager.discoveredDevices.isEmpty {
                         Text("Tap \"Scan for ESP32\" on a physical iPhone/iPad/Mac with Bluetooth enabled to find your ESP32_Command_Node.")

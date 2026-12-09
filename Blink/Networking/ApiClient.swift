@@ -1,5 +1,9 @@
 import Foundation
 
+extension Notification.Name {
+    static let blinkSessionExpired = Notification.Name("com.vitaminchilled.blink.sessionExpired")
+}
+
 enum ApiError: LocalizedError, Equatable {
     case invalidURL
     case httpError(statusCode: Int, message: String)
@@ -339,8 +343,12 @@ final class ApiClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let hasAuthHeader: Bool
         if let token = tokenManager.getToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            hasAuthHeader = true
+        } else {
+            hasAuthHeader = false
         }
         if let bodyData {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
@@ -368,6 +376,9 @@ final class ApiClient {
         }
 
         guard (200...299).contains(http.statusCode) else {
+            if http.statusCode == 401 && hasAuthHeader && !cleanPath.hasPrefix("auth/") {
+                NotificationCenter.default.post(name: .blinkSessionExpired, object: nil)
+            }
             let serverMsg = (try? JSONDecoder().decode(MessageResponse.self, from: data).message)
                 ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             throw ApiError.httpError(statusCode: http.statusCode, message: serverMsg)

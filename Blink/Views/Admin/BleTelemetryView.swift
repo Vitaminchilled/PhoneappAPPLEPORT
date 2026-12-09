@@ -28,14 +28,28 @@ struct BleTelemetryView: View {
                         telemetryPill(label: "Solid On", value: "\(summary.solidOnNodes)", color: BlinkColors.successGreen)
                     }
 
-                    HStack(spacing: 12) {
-                        Label("24h Disconnects: \(summary.disconnectsLast24h)", systemImage: "wifi.slash")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BlinkColors.textSecondary)
-                        Spacer()
-                        Label("Write Retries: \(summary.writeRetriesLast24h)", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BlinkColors.textSecondary)
+                    VStack(spacing: 8) {
+                        HStack(spacing: 12) {
+                            Label("24h Disconnects: \(summary.disconnectsLast24h)", systemImage: "wifi.slash")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BlinkColors.textSecondary)
+                            Spacer()
+                            Label("Write Retries: \(summary.writeRetriesLast24h)", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BlinkColors.textSecondary)
+                        }
+                        HStack(spacing: 12) {
+                            let totalSessions = max(1, summary.activeNodes + summary.disconnectsLast24h)
+                            let successRate = Int((Double(summary.activeNodes) / Double(totalSessions) * 100.0).rounded())
+                            let dropRate = 100 - successRate
+                            Label("Connection Health: \(successRate)%", systemImage: "checkmark.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BlinkColors.successGreen)
+                            Spacer()
+                            Label("Drop Rate: \(dropRate)%", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(dropRate > 15 ? BlinkColors.errorRed : BlinkColors.textSecondary)
+                        }
                     }
                     .blinkCard(padding: 12)
 

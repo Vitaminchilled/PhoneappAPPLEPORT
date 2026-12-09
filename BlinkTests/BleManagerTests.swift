@@ -1,3 +1,4 @@
+import CoreBluetooth
 import XCTest
 @testable import Blink
 
@@ -31,5 +32,32 @@ final class BleManagerTests: XCTestCase {
 
         manager.disconnect()
         XCTAssertEqual(manager.pendingWriteCount, 0)
+    }
+
+    func testBleDiscoveryFilterMatchesEsp32NameAndBothGattServices() {
+        XCTAssertTrue(
+            BleManager.matchesBlinkPeripheral(
+                name: "ESP32_Command_Node",
+                advertisedServiceUUIDs: nil
+            )
+        )
+        XCTAssertTrue(
+            BleManager.matchesBlinkPeripheral(
+                name: nil,
+                advertisedServiceUUIDs: [BleManager.serviceUUID]
+            )
+        )
+        XCTAssertTrue(
+            BleManager.matchesBlinkPeripheral(
+                name: nil,
+                advertisedServiceUUIDs: [BleManager.customSpecServiceUUID]
+            )
+        )
+        XCTAssertFalse(
+            BleManager.matchesBlinkPeripheral(
+                name: "Living Room TV",
+                advertisedServiceUUIDs: [CBUUID(string: "180A")]
+            )
+        )
     }
 }
