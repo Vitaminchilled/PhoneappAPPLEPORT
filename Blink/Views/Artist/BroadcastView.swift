@@ -85,12 +85,23 @@ struct BroadcastView: View {
             return
         }
 
+        let trimmedUrl = linkUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedLabel = linkLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if !trimmedUrl.isEmpty {
+            guard let parsed = URL(string: trimmedUrl),
+                  let scheme = parsed.scheme?.lowercased(),
+                  (scheme == "http" || scheme == "https"),
+                  parsed.host != nil else {
+                isError = true
+                statusMessage = "Link URL must be a valid http:// or https:// address."
+                return
+            }
+        }
+
         isSending = true
         statusMessage = nil
         defer { isSending = false }
-
-        let trimmedUrl = linkUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedLabel = linkLabel.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let req = BroadcastRequest(
             title: trimmedTitle,
@@ -103,11 +114,13 @@ struct BroadcastView: View {
         do {
             let res = try await ApiClient.shared.broadcastNotification(req)
             isError = false
-            statusMessage = "Broadcast #\(res.broadcastId) sent to \(res.recipientCount) fans (\(ledMode.rawValue))"
+            statusMessage = "Broadcast #\(res.broadcastId) sent to \(res.recipientCount) fans (\(req.ledMode))"
             title = ""
             message = ""
             linkUrl = ""
             linkLabel = ""
+        } catch is CancellationError {
+            return
         } catch {
             isError = true
             statusMessage = error.localizedDescription

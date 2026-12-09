@@ -30,8 +30,6 @@ final class ApiClient {
 
     private let tokenManager: TokenManager
     private let session: URLSession
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
     private let lock = NSLock()
 
     private var overrideBaseUrl: String?
@@ -46,8 +44,12 @@ final class ApiClient {
     }
 
     var defaultBaseUrl: String {
-        let infoUrl = Bundle.main.object(forInfoDictionaryKey: "BLINK_API_BASE_URL") as? String
-        return Self.normalizeUrl(infoUrl ?? Self.placeholderBaseURL)
+        let infoUrl = (Bundle.main.object(forInfoDictionaryKey: "BLINK_API_BASE_URL") as? String)
+            .map(Self.normalizeUrl)
+        if let infoUrl, !infoUrl.isEmpty {
+            return infoUrl
+        }
+        return Self.placeholderBaseURL
     }
 
     var currentBaseUrl: String {
@@ -110,6 +112,7 @@ final class ApiClient {
 
     static func normalizeUrl(_ url: String) -> String {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
         return trimmed.hasSuffix("/") ? trimmed : "\(trimmed)/"
     }
 
@@ -259,7 +262,7 @@ final class ApiClient {
         path: String,
         body: BodyType
     ) async throws -> ResponseType {
-        let data = try encoder.encode(body)
+        let data = try JSONEncoder().encode(body)
         return try await execute(method: method, path: path, bodyData: data)
     }
 
@@ -269,7 +272,10 @@ final class ApiClient {
         bodyData: Data?
     ) async throws -> ResponseType {
         let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        guard let url = URL(string: currentBaseUrl + cleanPath) else {
+        guard let url = URL(string: currentBaseUrl + cleanPath),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              url.host != nil else {
             throw ApiError.invalidURL
         }
 
@@ -283,11 +289,19 @@ final class ApiClient {
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
             request.httpBody = bodyData
         }
+        if let mutableRequest = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest {
+            URLProtocol.setProperty(isUsingMockBackend(), forKey: MockBackendURLProtocol.mockModePropertyKey, in: mutableRequest)
+            request = mutableRequest as URLRequest
+        }
 
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw ApiError.networkError(error.localizedDescription)
         }
@@ -295,6 +309,8 @@ final class ApiClient {
         guard let http = response as? HTTPURLResponse else {
             throw ApiError.networkError("Non-HTTP response received.")
         }
+
+        let decoder = JSONDecoder()
 
         guard (200...299).contains(http.statusCode) else {
             let serverMsg = (try? decoder.decode(MessageResponse.self, from: data).message)

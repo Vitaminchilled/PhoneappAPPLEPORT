@@ -3,6 +3,7 @@ import SwiftUI
 struct ArtistVerificationView: View {
     @State private var queue: [ArtistVerificationItem] = []
     @State private var isLoading = false
+    @State private var processingIds: Set<Int> = []
     @State private var statusBanner: String?
     @State private var errorMessage: String?
 
@@ -32,9 +33,16 @@ struct ArtistVerificationView: View {
                 if isLoading && queue.isEmpty {
                     ProgressView("Loading verification queue...")
                         .padding(.top, 24)
+                } else if queue.isEmpty {
+                    Text("No creator verification requests at this time.")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(BlinkColors.textSecondary)
+                        .padding(.top, 24)
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(queue) { artist in
+                            let isProcessing = processingIds.contains(artist.artistId)
+                            let upperStatus = artist.status.uppercased()
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Text(artist.stageName)
@@ -56,14 +64,14 @@ struct ArtistVerificationView: View {
                                     Button("Approve") {
                                         Task { await verify(artist: artist, approved: true) }
                                     }
-                                    .frame(maxWidth: .infinity)
-                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.successGreen))
+                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.successGreen, expands: true))
+                                    .disabled(isProcessing || upperStatus == "APPROVED")
 
                                     Button("Revoke") {
                                         Task { await verify(artist: artist, approved: false) }
                                     }
-                                    .frame(maxWidth: .infinity)
-                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed))
+                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed, expands: true))
+                                    .disabled(isProcessing || upperStatus == "REVOKED")
                                 }
                                 .padding(.top, 4)
                             }
@@ -110,15 +118,21 @@ struct ArtistVerificationView: View {
 
     private func loadQueue() async {
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         do {
             queue = try await ApiClient.shared.getArtistVerificationQueue()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func verify(artist: ArtistVerificationItem, approved: Bool) async {
+        guard processingIds.insert(artist.artistId).inserted else { return }
+        defer { processingIds.remove(artist.artistId) }
+
         errorMessage = nil
         do {
             let updated = try await ApiClient.shared.verifyArtist(artistId: artist.artistId, approved: approved)
@@ -126,6 +140,8 @@ struct ArtistVerificationView: View {
                 queue[idx] = updated
             }
             statusBanner = "\(updated.stageName) marked \(updated.status)"
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -10,7 +10,6 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
-#include <BLE2902.h>
 
 #define DEVICE_NAME         "ESP32_Command_Node"
 #define SERVICE_UUID        "0000ffe0-0000-1000-8000-00805f9b34fb"
@@ -21,52 +20,61 @@
 #define STATE_BLINK         1
 #define STATE_ON            2
 
-#define BLINK_INTERVAL_MS       500UL
-#define HEARTBEAT_TIMEOUT_MS  90000UL
+#define BLINK_INTERVAL_MS          500UL
+#define HEARTBEAT_TIMEOUT_MS     90000UL
+#define ADV_RESTART_DELAY_MS       500UL
 
 volatile int ledState = STATE_OFF;
 volatile unsigned long lastHeartbeatMs = 0;
 volatile bool deviceConnected = false;
+volatile bool needsAdvertisingRestart = false;
+volatile unsigned long disconnectMs = 0;
 
-unsigned long lastBlinkToggleMs = 0;
-bool blinkLevel = false;
+volatile unsigned long lastBlinkToggleMs = 0;
+volatile bool blinkLevel = false;
 
 class NodeServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* pServer) override {
     deviceConnected = true;
+    needsAdvertisingRestart = false;
     lastHeartbeatMs = millis();
     Serial.println("[BLE] Client connected");
   }
 
   void onDisconnect(BLEServer* pServer) override {
     deviceConnected = false;
-    Serial.println("[BLE] Client disconnected — restarting advertising");
-    pServer->getAdvertising()->start();
+    disconnectMs = millis();
+    needsAdvertisingRestart = true;
+    Serial.println("[BLE] Client disconnected — scheduling advertising restart");
   }
 };
 
 class CommandCharacteristicCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* pCharacteristic) override {
-    String value = pCharacteristic->getValue();
+    auto value = pCharacteristic->getValue();
     if (value.length() == 0) return;
 
     char cmd = value[0];
     switch (cmd) {
       case '0':
         ledState = STATE_OFF;
-        digitalWrite(LED_PIN, LOW);
+        blinkLevel = false;
+        lastHeartbeatMs = millis();
         Serial.println("[CMD] STATE_OFF (0)");
         break;
 
       case '1':
         ledState = STATE_BLINK;
+        blinkLevel = true;
         lastBlinkToggleMs = millis();
+        lastHeartbeatMs = millis();
         Serial.println("[CMD] STATE_BLINK (1)");
         break;
 
       case '2':
         ledState = STATE_ON;
-        digitalWrite(LED_PIN, HIGH);
+        blinkLevel = true;
+        lastHeartbeatMs = millis();
         Serial.println("[CMD] STATE_ON (2 - solid)");
         break;
 
@@ -112,22 +120,35 @@ void setup() {
 }
 
 void loop() {
+  // Read flags before their associated timestamps and millis() last to prevent cross-core races/underflow
+  bool shouldRestartAdv = needsAdvertisingRestart;
+  bool connected = deviceConnected;
+  int state = ledState;
+  unsigned long discTs = disconnectMs;
+  unsigned long blinkTs = lastBlinkToggleMs;
+  unsigned long hbTs = lastHeartbeatMs;
   unsigned long now = millis();
 
-  if (ledState == STATE_BLINK) {
-    if (now - lastBlinkToggleMs >= BLINK_INTERVAL_MS) {
+  if (shouldRestartAdv && !connected && (now - discTs >= ADV_RESTART_DELAY_MS)) {
+    needsAdvertisingRestart = false;
+    BLEDevice::startAdvertising();
+    Serial.println("[BLE] Advertising restarted");
+  }
+
+  if (state == STATE_BLINK) {
+    if (now - blinkTs >= BLINK_INTERVAL_MS) {
       lastBlinkToggleMs = now;
       blinkLevel = !blinkLevel;
-      digitalWrite(LED_PIN, blinkLevel ? HIGH : LOW);
     }
-  } else if (ledState == STATE_ON) {
+    digitalWrite(LED_PIN, blinkLevel ? HIGH : LOW);
+  } else if (state == STATE_ON) {
     digitalWrite(LED_PIN, HIGH);
   } else {
     digitalWrite(LED_PIN, LOW);
   }
 
   // Optional heartbeat watchdog log when connected phone stops pinging
-  if (deviceConnected && (now - lastHeartbeatMs > HEARTBEAT_TIMEOUT_MS)) {
+  if (connected && (now - hbTs > HEARTBEAT_TIMEOUT_MS)) {
     Serial.println("[BLE] Heartbeat timeout exceeded");
     lastHeartbeatMs = now;
   }

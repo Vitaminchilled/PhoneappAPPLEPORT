@@ -55,6 +55,12 @@ struct InviteCodesView: View {
                 if isLoading && codes.isEmpty {
                     ProgressView("Loading invite codes...")
                         .padding(.top, 24)
+                } else if codes.isEmpty {
+                    Text("No invite codes yet. Tap \"Generate Code\" above to create one.")
+                        .font(.subheadline)
+                        .foregroundStyle(BlinkColors.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 24)
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach(codes) { item in
@@ -104,25 +110,40 @@ struct InviteCodesView: View {
 
     private func loadCodes() async {
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         do {
             codes = try await ApiClient.shared.getInviteCodes()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func generateCode() async {
+        let trimmedUses = maxUsesText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let maxUses: Int
+        if trimmedUses.isEmpty {
+            maxUses = 50
+        } else if let parsed = Int(trimmedUses), parsed >= 1 {
+            maxUses = parsed
+        } else {
+            errorMessage = "Max uses must be a whole number of at least 1."
+            return
+        }
+
         isGenerating = true
         errorMessage = nil
         defer { isGenerating = false }
 
-        let maxUses = Int(maxUsesText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 50
         do {
-            let created = try await ApiClient.shared.createInviteCode(maxUses: max(1, maxUses))
+            let created = try await ApiClient.shared.createInviteCode(maxUses: maxUses)
             codes.insert(created, at: 0)
             maxUsesText = ""
             copiedBanner = "Created new code \(created.code)"
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

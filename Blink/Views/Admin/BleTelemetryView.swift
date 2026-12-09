@@ -18,6 +18,7 @@ struct BleTelemetryView: View {
                     Text(errorMessage)
                         .font(.footnote)
                         .foregroundStyle(BlinkColors.errorRed)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if let summary {
@@ -51,24 +52,31 @@ struct BleTelemetryView: View {
                             .foregroundStyle(BlinkColors.brandPrimary)
                         }
 
-                        ForEach(summary.recentEvents) { event in
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(event.eventType)
-                                        .font(.subheadline.weight(.semibold).monospaced())
-                                        .foregroundStyle(BlinkColors.textPrimary)
-                                    Text(event.macAddress)
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(BlinkColors.textSecondary)
+                        if summary.recentEvents.isEmpty {
+                            Text("No recent BLE or audit events recorded.")
+                                .font(.caption)
+                                .foregroundStyle(BlinkColors.textSecondary)
+                                .padding(.vertical, 6)
+                        } else {
+                            ForEach(Array(summary.recentEvents.enumerated()), id: \.offset) { index, event in
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(event.eventType)
+                                            .font(.subheadline.weight(.semibold).monospaced())
+                                            .foregroundStyle(BlinkColors.textPrimary)
+                                        Text(event.macAddress)
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(BlinkColors.textSecondary)
+                                    }
+                                    Spacer()
+                                    Text(event.timestamp)
+                                        .font(.caption2)
+                                        .foregroundStyle(BlinkColors.textSecondary.opacity(0.85))
                                 }
-                                Spacer()
-                                Text(event.timestamp)
-                                    .font(.caption2)
-                                    .foregroundStyle(BlinkColors.textSecondary.opacity(0.85))
-                            }
-                            .padding(.vertical, 4)
-                            if event.id != summary.recentEvents.last?.id {
-                                Divider()
+                                .padding(.vertical, 4)
+                                if index < summary.recentEvents.count - 1 {
+                                    Divider()
+                                }
                             }
                         }
                     }
@@ -108,6 +116,8 @@ struct BleTelemetryView: View {
         defer { isLoading = false }
         do {
             summary = try await ApiClient.shared.getBleTelemetry()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

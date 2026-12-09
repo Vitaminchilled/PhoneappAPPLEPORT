@@ -18,6 +18,7 @@ struct ArtistAnalyticsView: View {
                     Text(errorMessage)
                         .font(.footnote)
                         .foregroundStyle(BlinkColors.errorRed)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if let analytics {
@@ -41,28 +42,35 @@ struct ArtistAnalyticsView: View {
                             .foregroundStyle(BlinkColors.brandPrimary)
                         }
 
-                        ForEach(analytics.fans) { fan in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(fan.displayName)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(BlinkColors.textPrimary)
-                                    Text("Joined \(fan.joinedAt)")
-                                        .font(.caption)
-                                        .foregroundStyle(BlinkColors.textSecondary)
+                        if analytics.fans.isEmpty {
+                            Text("No subscribers in your fan roster yet.")
+                                .font(.caption)
+                                .foregroundStyle(BlinkColors.textSecondary)
+                                .padding(.vertical, 6)
+                        } else {
+                            ForEach(analytics.fans) { fan in
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(fan.displayName)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(BlinkColors.textPrimary)
+                                        Text("Joined \(fan.joinedAt)")
+                                            .font(.caption)
+                                            .foregroundStyle(BlinkColors.textSecondary)
+                                    }
+                                    Spacer()
+                                    Text(fan.hasEsp32Connected ? "ESP32 Connected" : "No ESP32")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(fan.hasEsp32Connected ? BlinkColors.successContainer : BlinkColors.brandPrimaryContainer)
+                                        .foregroundStyle(fan.hasEsp32Connected ? BlinkColors.successGreen : BlinkColors.textSecondary)
+                                        .clipShape(Capsule())
                                 }
-                                Spacer()
-                                Text(fan.hasEsp32Connected ? "ESP32 Connected" : "No ESP32")
-                                    .font(.caption2.weight(.bold))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(fan.hasEsp32Connected ? BlinkColors.successContainer : BlinkColors.brandPrimaryContainer)
-                                    .foregroundStyle(fan.hasEsp32Connected ? BlinkColors.successGreen : BlinkColors.textSecondary)
-                                    .clipShape(Capsule())
-                            }
-                            .padding(.vertical, 6)
-                            if fan.id != analytics.fans.last?.id {
-                                Divider()
+                                .padding(.vertical, 6)
+                                if fan.id != analytics.fans.last?.id {
+                                    Divider()
+                                }
                             }
                         }
                     }
@@ -105,6 +113,8 @@ struct ArtistAnalyticsView: View {
         defer { isLoading = false }
         do {
             analytics = try await ApiClient.shared.getArtistAnalytics()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

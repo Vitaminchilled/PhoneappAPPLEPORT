@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 final class BlinkAppDelegate: NSObject, UIApplicationDelegate {
     func application(
@@ -49,7 +50,8 @@ final class AppSessionStore: ObservableObject {
     }
 
     func completeLogin(response: LoginResponse) {
-        let role = UserRole(rawValue: response.role.uppercased()) ?? .fan
+        let normalizedRole = response.role.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let role = UserRole(rawValue: normalizedRole) ?? .fan
         tokenManager.saveSession(token: response.token, userId: response.userId, role: role.rawValue)
         currentRole = role
         currentUserId = response.userId
@@ -57,16 +59,23 @@ final class AppSessionStore: ObservableObject {
 
         if role == .fan {
             startFanBackgroundServices()
+        } else {
+            syncManager.cancelPeriodicSync()
+            bleManager.disconnect()
         }
     }
 
     func logout() {
         syncManager.cancelPeriodicSync()
+        syncManager.resetLastNotifiedAlert()
         bleManager.disconnect()
         tokenManager.clearSession()
         isAuthenticated = false
         currentUserId = 0
         currentRole = .fan
+        Task {
+            try? await UNUserNotificationCenter.current().setBadgeCount(0)
+        }
     }
 
     private func startFanBackgroundServices() {
@@ -86,7 +95,7 @@ struct BlinkApp: App {
     @UIApplicationDelegateAdaptor(BlinkAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var session = AppSessionStore()
-    @StateObject private var bleManager = BleManager.shared
+    @ObservedObject private var bleManager = BleManager.shared
 
     var body: some Scene {
         WindowGroup {

@@ -3,6 +3,7 @@ import SwiftUI
 struct ModerationView: View {
     @State private var items: [ModerationItem] = []
     @State private var isLoading = false
+    @State private var processingIds: Set<Int> = []
     @State private var statusBanner: String?
     @State private var errorMessage: String?
 
@@ -61,14 +62,14 @@ struct ModerationView: View {
                                     Button("Dismiss") {
                                         Task { await submitAction(item: item, action: "DISMISS") }
                                     }
-                                    .frame(maxWidth: .infinity)
-                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.textSecondary))
+                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.textSecondary, expands: true))
+                                    .disabled(processingIds.contains(item.itemId))
 
                                     Button("Remove Content") {
                                         Task { await submitAction(item: item, action: "REMOVE") }
                                     }
-                                    .frame(maxWidth: .infinity)
-                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed))
+                                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed, expands: true))
+                                    .disabled(processingIds.contains(item.itemId))
                                 }
                                 .padding(.top, 4)
                             }
@@ -90,15 +91,21 @@ struct ModerationView: View {
 
     private func loadModeration() async {
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         do {
             items = try await ApiClient.shared.getModerationQueue()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func submitAction(item: ModerationItem, action: String) async {
+        guard processingIds.insert(item.itemId).inserted else { return }
+        defer { processingIds.remove(item.itemId) }
+
         errorMessage = nil
         do {
             _ = try await ApiClient.shared.submitModerationAction(itemId: item.itemId, action: action)
@@ -106,6 +113,8 @@ struct ModerationView: View {
             statusBanner = action == "REMOVE"
                 ? "Removed \"\(item.title)\""
                 : "Dismissed report for \"\(item.title)\""
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

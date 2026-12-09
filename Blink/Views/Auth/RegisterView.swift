@@ -77,6 +77,7 @@ struct RegisterView: View {
                     .padding(.bottom, 32)
                 }
             }
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -91,6 +92,10 @@ struct RegisterView: View {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty, !trimmedEmail.isEmpty else {
             errorMessage = "Display name and email are required."
+            return
+        }
+        guard trimmedEmail.contains("@"), trimmedEmail.contains(".") else {
+            errorMessage = "Please enter a valid email address."
             return
         }
         guard password.count >= 6 else {
@@ -111,6 +116,8 @@ struct RegisterView: View {
             )
             session.completeLogin(response: response)
             dismiss()
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 struct NotificationsView: View {
     @EnvironmentObject private var bleManager: BleManager
@@ -7,6 +8,7 @@ struct NotificationsView: View {
     @State private var notifications: [NotificationItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var markingIds: Set<Int> = []
 
     var body: some View {
         ScrollView {
@@ -74,8 +76,10 @@ struct NotificationsView: View {
                 .font(.caption)
                 .foregroundStyle(BlinkColors.textSecondary.opacity(0.8))
 
-            if let urlStr = alert.linkUrl, let url = URL(string: urlStr) {
-                Button(alert.linkLabel ?? "Open Link") {
+            if let url = validWebURL(from: alert.linkUrl) {
+                let trimmedLabel = alert.linkLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let buttonLabel = trimmedLabel.isEmpty ? "Open Link" : trimmedLabel
+                Button(buttonLabel) {
                     openURL(url)
                 }
                 .buttonStyle(BlinkSecondaryButtonStyle())
@@ -86,10 +90,22 @@ struct NotificationsView: View {
         .blinkCard()
         .contentShape(Rectangle())
         .onTapGesture {
-            if !alert.readStatus {
+            if !alert.readStatus && !markingIds.contains(alert.notificationId) {
                 Task { await markRead(alert) }
             }
         }
+    }
+
+    private func validWebURL(from raw: String?) -> URL? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              url.host != nil else {
+            return nil
+        }
+        return url
     }
 
     private func loadNotifications() async {
@@ -100,25 +116,39 @@ struct NotificationsView: View {
         do {
             let list = try await ApiClient.shared.getNotifications()
             notifications = list
-            if list.contains(where: { !$0.readStatus }) {
-                bleManager.queueWrite(.blink)
-            } else {
-                bleManager.queueWrite(.off)
+            let unreadCount = list.filter { !$0.readStatus }.count
+            try? await UNUserNotificationCenter.current().setBadgeCount(unreadCount)
+
+            if bleManager.isConnected || TokenManager.shared.getSavedEsp32Identifier() != nil {
+                if unreadCount > 0 {
+                    bleManager.queueWrite(.blink)
+                } else {
+                    bleManager.queueWrite(.off)
+                }
             }
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func markRead(_ alert: NotificationItem) async {
+        guard markingIds.insert(alert.notificationId).inserted else { return }
+        defer { markingIds.remove(alert.notificationId) }
+
         do {
             _ = try await ApiClient.shared.markAsRead(notificationId: alert.notificationId)
             if let idx = notifications.firstIndex(where: { $0.notificationId == alert.notificationId }) {
                 notifications[idx].readStatus = true
             }
-            if !notifications.contains(where: { !$0.readStatus }) {
+            let unreadCount = notifications.filter { !$0.readStatus }.count
+            try? await UNUserNotificationCenter.current().setBadgeCount(unreadCount)
+            if unreadCount == 0 && (bleManager.isConnected || TokenManager.shared.getSavedEsp32Identifier() != nil) {
                 bleManager.queueWrite(.off)
             }
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }

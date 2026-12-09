@@ -140,4 +140,24 @@ final class MockBackendTests: XCTestCase {
         let afterTelemetry = try await ApiClient.shared.getBleTelemetry()
         XCTAssertEqual(afterTelemetry.activeNodes, beforeTelemetry.activeNodes)
     }
+
+    func testDuplicateInviteRedemptionDoesNotConsumeExtraUsesAndInvalidModerationActionFails() async throws {
+        let beforeCodes = try await ApiClient.shared.getInviteCodes()
+        let novaBefore = try XCTUnwrap(beforeCodes.first(where: { $0.code == "NOVA-2026" }))
+
+        // Fan is already subscribed to DJ Nova (artistId 2), so redeeming NOVA-2026 should not burn a use
+        let msg = try await ApiClient.shared.joinWithInviteCode("NOVA-2026")
+        XCTAssertTrue(msg.message.contains("Already subscribed"))
+
+        let afterCodes = try await ApiClient.shared.getInviteCodes()
+        let novaAfter = try XCTUnwrap(afterCodes.first(where: { $0.code == "NOVA-2026" }))
+        XCTAssertEqual(novaAfter.uses, novaBefore.uses)
+
+        do {
+            _ = try await ApiClient.shared.submitModerationAction(itemId: 301, action: "INVALID")
+            XCTFail("Expected 400 error for unsupported moderation action")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 400)
+        }
+    }
 }

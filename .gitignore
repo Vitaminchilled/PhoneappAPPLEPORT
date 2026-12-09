@@ -23,6 +23,7 @@ xcuserdata/
 .build/
 .swiftpm/
 
-# macOS / Windows clutter
+# macOS / Windows / IDE clutter
 .DS_Store
 Thumbs.db
+.vs/

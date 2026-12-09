@@ -6,8 +6,14 @@ struct Esp32View: View {
     @State private var savedMac: String?
     @State private var savedName: String?
     @State private var actionFeedback: String?
+    @State private var isFeedbackError = false
     @State private var showForgetConfirmation = false
     @State private var isSaving = false
+    @State private var isForgetting = false
+
+    private var hasSavedDevice: Bool {
+        !(savedMac?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
 
     var body: some View {
         ScrollView {
@@ -79,7 +85,9 @@ struct Esp32View: View {
                                 }
                                 .padding(.vertical, 6)
                             }
-                            Divider()
+                            if device.id != bleManager.discoveredDevices.last?.id {
+                                Divider()
+                            }
                         }
                     }
                 }
@@ -92,19 +100,17 @@ struct Esp32View: View {
                         Task { await saveConnectedDevice() }
                     } label: {
                         Text(isSaving ? "Saving..." : "Save to Account")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandPrimary))
-                    .disabled(!bleManager.isConnected || isSaving)
+                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandPrimary, expands: true))
+                    .disabled(!bleManager.isConnected || isSaving || isForgetting)
 
                     Button {
                         showForgetConfirmation = true
                     } label: {
-                        Text("Forget ESP32")
-                            .frame(maxWidth: .infinity)
+                        Text(isForgetting ? "Forgetting..." : "Forget ESP32")
                     }
-                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed))
-                    .disabled(savedMac == nil && !bleManager.isConnected)
+                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.errorRed, expands: true))
+                    .disabled((!hasSavedDevice && !bleManager.isConnected) || isForgetting)
                 }
 
                 // LED & Heartbeat Controls
@@ -116,43 +122,43 @@ struct Esp32View: View {
                     HStack(spacing: 10) {
                         Button("Blink") {
                             bleManager.setLedBlink()
+                            isFeedbackError = false
                             actionFeedback = "Queued Blink ('1') command"
                         }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandPrimary))
+                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandPrimary, expands: true))
                         .disabled(!bleManager.isConnected)
 
                         Button("Solid On") {
                             bleManager.setLedSolidOn()
+                            isFeedbackError = false
                             actionFeedback = "Queued Solid On ('2') command"
                         }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandAccentDark))
+                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.brandAccentDark, expands: true))
                         .disabled(!bleManager.isConnected)
 
                         Button("Off") {
                             bleManager.setLedOff()
+                            isFeedbackError = false
                             actionFeedback = "Queued Off ('0') command"
                         }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.textSecondary))
+                        .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.textSecondary, expands: true))
                         .disabled(!bleManager.isConnected)
                     }
 
                     Button {
                         bleManager.sendHeartbeat()
+                        isFeedbackError = false
                         actionFeedback = "Sent Heartbeat Ping ('H')"
                     } label: {
                         Label("Send Heartbeat Ping", systemImage: "waveform.path.ecg")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.successGreen))
+                    .buttonStyle(BlinkSecondaryButtonStyle(tint: BlinkColors.successGreen, expands: true))
                     .disabled(!bleManager.isConnected)
 
                     if let actionFeedback {
                         Text(actionFeedback)
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(BlinkColors.brandPrimary)
+                            .foregroundStyle(isFeedbackError ? BlinkColors.errorRed : BlinkColors.brandPrimary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,7 +195,10 @@ struct Esp32View: View {
                     _ = bleManager.connectToSavedDevice(identifierOrMac: mac, expectedName: profile.bluetoothName)
                 }
             }
+        } catch is CancellationError {
+            return
         } catch {
+            isFeedbackError = true
             actionFeedback = error.localizedDescription
         }
     }
@@ -205,21 +214,33 @@ struct Esp32View: View {
             savedMac = updated.esp32MacAddress
             savedName = updated.bluetoothName
             TokenManager.shared.saveEsp32(macOrIdentifier: id, bluetoothName: name)
+            isFeedbackError = false
             actionFeedback = "Saved \(name) to your Blink account."
+        } catch is CancellationError {
+            return
         } catch {
+            isFeedbackError = true
             actionFeedback = error.localizedDescription
         }
     }
 
     private func forgetEsp32() async {
+        guard !isForgetting else { return }
+        isForgetting = true
+        defer { isForgetting = false }
+
         do {
             _ = try await ApiClient.shared.forgetEsp32()
             bleManager.disconnect()
             TokenManager.shared.clearSavedEsp32()
             savedMac = nil
             savedName = nil
+            isFeedbackError = false
             actionFeedback = "ESP32 forgotten — scan to pair a new device."
+        } catch is CancellationError {
+            return
         } catch {
+            isFeedbackError = true
             actionFeedback = error.localizedDescription
         }
     }

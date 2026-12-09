@@ -5,6 +5,9 @@ struct SubscriptionsView: View {
     @State private var isLoading = false
     @State private var showJoinSheet = false
     @State private var inviteCodeInput = ""
+    @State private var isJoining = false
+    @State private var sheetError: String?
+    @State private var unsubscribingIds: Set<Int> = []
     @State private var feedbackMessage: String?
     @State private var isError = false
 
@@ -20,6 +23,7 @@ struct SubscriptionsView: View {
 
                     Button {
                         inviteCodeInput = ""
+                        sheetError = nil
                         showJoinSheet = true
                     } label: {
                         Label("Join with Invite Code", systemImage: "plus.circle.fill")
@@ -40,6 +44,12 @@ struct SubscriptionsView: View {
 
                 if isLoading && artists.isEmpty {
                     ProgressView("Loading subscriptions...")
+                        .padding(.top, 24)
+                } else if artists.isEmpty {
+                    Text("You aren't subscribed to any artists yet. Tap \"Join with Invite Code\" above to add one.")
+                        .font(.subheadline)
+                        .foregroundStyle(BlinkColors.textSecondary)
+                        .multilineTextAlignment(.center)
                         .padding(.top, 24)
                 } else {
                     LazyVStack(spacing: 12) {
@@ -76,6 +86,7 @@ struct SubscriptionsView: View {
                                         .font(.subheadline)
                                         .foregroundStyle(BlinkColors.errorRed)
                                 }
+                                .disabled(unsubscribingIds.contains(artist.artistId))
                             }
                             .blinkCard()
                         }
@@ -103,10 +114,23 @@ struct SubscriptionsView: View {
                         .autocorrectionDisabled()
                         .blinkInputField()
 
-                    Button("Join Artist") {
+                    if let sheetError {
+                        Text(sheetError)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(BlinkColors.errorRed)
+                    }
+
+                    Button {
                         Task { await joinWithCode() }
+                    } label: {
+                        if isJoining {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Join Artist")
+                        }
                     }
                     .buttonStyle(BlinkPrimaryButtonStyle())
+                    .disabled(inviteCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isJoining)
 
                     Spacer()
                 }
@@ -126,9 +150,15 @@ struct SubscriptionsView: View {
 
     private func loadSubscriptions() async {
         isLoading = true
+        if isError {
+            feedbackMessage = nil
+            isError = false
+        }
         defer { isLoading = false }
         do {
             artists = try await ApiClient.shared.getSubscriptions()
+        } catch is CancellationError {
+            return
         } catch {
             isError = true
             feedbackMessage = error.localizedDescription
@@ -137,7 +167,13 @@ struct SubscriptionsView: View {
 
     private func joinWithCode() async {
         let code = inviteCodeInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !code.isEmpty else { return }
+        guard !code.isEmpty else {
+            sheetError = "Please enter an invite code."
+            return
+        }
+        isJoining = true
+        sheetError = nil
+        defer { isJoining = false }
 
         do {
             let res = try await ApiClient.shared.joinWithInviteCode(code)
@@ -145,19 +181,24 @@ struct SubscriptionsView: View {
             feedbackMessage = res.message
             showJoinSheet = false
             await loadSubscriptions()
+        } catch is CancellationError {
+            return
         } catch {
-            isError = true
-            feedbackMessage = error.localizedDescription
-            showJoinSheet = false
+            sheetError = error.localizedDescription
         }
     }
 
     private func unsubscribe(_ artist: ArtistSummary) async {
+        guard unsubscribingIds.insert(artist.artistId).inserted else { return }
+        defer { unsubscribingIds.remove(artist.artistId) }
+
         do {
             _ = try await ApiClient.shared.unsubscribe(artistId: artist.artistId)
             artists.removeAll { $0.artistId == artist.artistId }
             isError = false
             feedbackMessage = "Unsubscribed from \(artist.stageName)."
+        } catch is CancellationError {
+            return
         } catch {
             isError = true
             feedbackMessage = error.localizedDescription

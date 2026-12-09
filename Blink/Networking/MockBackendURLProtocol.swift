@@ -345,11 +345,16 @@ final class MockBackendStore {
             return respond(400, MessageResponse(message: "Invalid registration payload"))
         }
         let email = req.email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !email.isEmpty, !req.password.isEmpty else {
+            return respond(400, MessageResponse(message: "Email and password are required"))
+        }
         if accounts.contains(where: { $0.email.caseInsensitiveCompare(email) == .orderedSame }) {
             return respond(409, MessageResponse(message: "An account with this email already exists"))
         }
-        let role = req.role.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "FAN" : req.role.uppercased()
-        let username = req.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "New User" : req.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRole = req.role.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let role = trimmedRole.isEmpty ? "FAN" : trimmedRole
+        let trimmedUsername = req.username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let username = trimmedUsername.isEmpty ? "New User" : trimmedUsername
         let newAccount = MockAccount(
             userId: nextUserId,
             username: username,
@@ -417,16 +422,21 @@ final class MockBackendStore {
             return respond(404, MessageResponse(message: "Invalid invite code"))
         }
 
+        if subscriptions.contains(where: { $0.artistId == matchedArtist.artistId }) {
+            return respond(200, MessageResponse(message: "Already subscribed to \(matchedArtist.stageName)"))
+        }
+
         if let idx = inviteCodes.firstIndex(where: { $0.code.caseInsensitiveCompare(normalized) == .orderedSame }) {
             if !inviteCodes[idx].active || inviteCodes[idx].uses >= inviteCodes[idx].maxUses {
                 return respond(400, MessageResponse(message: "Invite code has expired or reached max uses"))
             }
             inviteCodes[idx].uses += 1
+            if inviteCodes[idx].uses >= inviteCodes[idx].maxUses {
+                inviteCodes[idx].active = false
+            }
         }
 
-        if !subscriptions.contains(where: { $0.artistId == matchedArtist.artistId }) {
-            subscriptions.insert(matchedArtist, at: 0)
-        }
+        subscriptions.insert(matchedArtist, at: 0)
         return respond(200, MessageResponse(message: "Joined \(matchedArtist.stageName)"))
     }
 
@@ -479,11 +489,17 @@ final class MockBackendStore {
         }
         let code = "NOVA-\(nextInviteSuffix)"
         nextInviteSuffix += 1
+        let expiryDate = Calendar.current.date(byAdding: .day, value: max(1, req.expiresInDays), to: Date()) ?? Date()
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let expiresAt = formatter.string(from: expiryDate)
         let created = InviteCodeResponse(
             code: code,
             uses: 0,
             maxUses: max(1, req.maxUses),
-            expiresAt: "2026-12-31",
+            expiresAt: expiresAt,
             active: true
         )
         inviteCodes.insert(created, at: 0)
@@ -520,22 +536,26 @@ final class MockBackendStore {
         guard let req = decode(ModerationActionRequest.self, from: bodyData) else {
             return respond(400, MessageResponse(message: "Invalid moderation request"))
         }
+        let action = req.action.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard action == "DISMISS" || action == "REMOVE" else {
+            return respond(400, MessageResponse(message: "Unsupported moderation action: \(req.action)"))
+        }
         guard let target = moderationQueue.first(where: { $0.itemId == itemId }) else {
             return respond(404, MessageResponse(message: "Moderation item not found"))
         }
         moderationQueue.removeAll { $0.itemId == itemId }
-        if req.action.caseInsensitiveCompare("REMOVE") == .orderedSame {
+        if action == "REMOVE" {
             notifications.removeAll { $0.title.caseInsensitiveCompare(target.title) == .orderedSame }
         }
         telemetryEvents.insert(
             BleTelemetryEvent(
                 macAddress: "ADMIN-MOD",
-                eventType: "MOD_\(itemId)_\(req.action.uppercased())",
+                eventType: "MOD_\(itemId)_\(action)",
                 timestamp: "Just now"
             ),
             at: 0
         )
-        return respond(200, MessageResponse(message: "Moderation action \(req.action) applied"))
+        return respond(200, MessageResponse(message: "Moderation action \(action) applied"))
     }
 
     // MARK: - Helpers
@@ -547,7 +567,11 @@ final class MockBackendStore {
         } else {
             stripped = rawPath
         }
-        return stripped.hasPrefix("/") ? stripped : "/\(stripped)"
+        var normalized = stripped.hasPrefix("/") ? stripped : "/\(stripped)"
+        if normalized.count > 1 && normalized.hasSuffix("/") {
+            normalized.removeLast()
+        }
+        return normalized
     }
 
     private func matchIntSegment(_ path: String, prefix: String, suffix: String) -> Int? {
@@ -574,8 +598,13 @@ final class MockBackendStore {
 /// Custom URLProtocol intercepting `URLSession` calls while `ApiClient.shared.isUsingMockBackend()` is true.
 final class MockBackendURLProtocol: URLProtocol {
 
+    static let mockModePropertyKey = "com.vitaminchilled.blink.mockMode"
+
     override class func canInit(with request: URLRequest) -> Bool {
-        ApiClient.shared.isUsingMockBackend()
+        if let explicit = URLProtocol.property(forKey: mockModePropertyKey, in: request) as? Bool {
+            return explicit
+        }
+        return ApiClient.shared.isUsingMockBackend()
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest {
@@ -595,12 +624,15 @@ final class MockBackendURLProtocol: URLProtocol {
             bodyData: bodyData
         )
 
-        let httpResponse = HTTPURLResponse(
+        guard let httpResponse = HTTPURLResponse(
             url: url,
             statusCode: statusCode,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json; charset=utf-8"]
-        )!
+        ) else {
+            client?.urlProtocol(self, didFailWithError: ApiError.networkError("Unable to construct HTTP response."))
+            return
+        }
 
         client?.urlProtocol(self, didReceive: httpResponse, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: responseData)

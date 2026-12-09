@@ -95,38 +95,63 @@ struct BlinkPrimaryButtonStyle: ButtonStyle {
     var backgroundColor: Color = BlinkColors.brandPrimary
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(backgroundColor.opacity(configuration.isPressed ? 0.85 : 1.0))
-            )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        Body(configuration: configuration, backgroundColor: backgroundColor)
+    }
+
+    private struct Body: View {
+        let configuration: Configuration
+        let backgroundColor: Color
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .padding(.horizontal, 16)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(backgroundColor.opacity(configuration.isPressed && isEnabled ? 0.85 : 1.0))
+                )
+                .opacity(isEnabled ? 1.0 : 0.45)
+                .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1.0)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 
 struct BlinkSecondaryButtonStyle: ButtonStyle {
     var tint: Color = BlinkColors.brandPrimary
+    var expands: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(tint.opacity(configuration.isPressed ? 0.16 : 0.10))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(tint.opacity(0.28), lineWidth: 1)
-            )
+        Body(configuration: configuration, tint: tint, expands: expands)
+    }
+
+    private struct Body: View {
+        let configuration: Configuration
+        let tint: Color
+        let expands: Bool
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(maxWidth: expands ? .infinity : nil)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(tint.opacity(configuration.isPressed && isEnabled ? 0.16 : 0.10))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(tint.opacity(0.28), lineWidth: 1)
+                )
+                .opacity(isEnabled ? 1.0 : 0.45)
+        }
     }
 }
 

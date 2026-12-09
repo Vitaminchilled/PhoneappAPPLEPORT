@@ -113,8 +113,7 @@ struct LoginView: View {
             password = "password"
             errorMessage = nil
         }
-        .frame(maxWidth: .infinity)
-        .buttonStyle(BlinkSecondaryButtonStyle())
+        .buttonStyle(BlinkSecondaryButtonStyle(expands: true))
     }
 
     private func performLogin() async {
@@ -130,6 +129,8 @@ struct LoginView: View {
         do {
             let response = try await ApiClient.shared.login(email: trimmedEmail, password: password)
             session.completeLogin(response: response)
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -143,6 +144,7 @@ struct ForgotPasswordSheet: View {
     @State private var resetCode: String = ""
     @State private var newPassword: String = ""
     @State private var stepTwo = false
+    @State private var resetCompleted = false
     @State private var statusMessage: String?
     @State private var isError = false
     @State private var isSubmitting = false
@@ -180,16 +182,22 @@ struct ForgotPasswordSheet: View {
                 }
 
                 Button {
-                    Task {
-                        if stepTwo {
-                            await confirmReset()
-                        } else {
-                            await requestResetCode()
+                    if resetCompleted {
+                        dismiss()
+                    } else {
+                        Task {
+                            if stepTwo {
+                                await confirmReset()
+                            } else {
+                                await requestResetCode()
+                            }
                         }
                     }
                 } label: {
                     if isSubmitting {
                         ProgressView().tint(.white)
+                    } else if resetCompleted {
+                        Text("Done")
                     } else {
                         Text(stepTwo ? "Update Password" : "Send Reset Code")
                     }
@@ -225,6 +233,8 @@ struct ForgotPasswordSheet: View {
             isError = false
             statusMessage = res.message
             stepTwo = true
+        } catch is CancellationError {
+            return
         } catch {
             isError = true
             statusMessage = error.localizedDescription
@@ -232,6 +242,18 @@ struct ForgotPasswordSheet: View {
     }
 
     private func confirmReset() async {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCode = resetCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedEmail.isEmpty else {
+            isError = true
+            statusMessage = "Please enter your email address."
+            return
+        }
+        guard !trimmedCode.isEmpty else {
+            isError = true
+            statusMessage = "Please enter the reset code."
+            return
+        }
         guard newPassword.count >= 6 else {
             isError = true
             statusMessage = "New password must be at least 6 characters."
@@ -241,12 +263,17 @@ struct ForgotPasswordSheet: View {
         defer { isSubmitting = false }
         do {
             let res = try await ApiClient.shared.resetPassword(
-                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                resetCode: resetCode.trimmingCharacters(in: .whitespacesAndNewlines),
+                email: trimmedEmail,
+                resetCode: trimmedCode,
                 newPassword: newPassword
             )
             isError = false
+            resetCompleted = true
+            resetCode = ""
+            newPassword = ""
             statusMessage = res.message
+        } catch is CancellationError {
+            return
         } catch {
             isError = true
             statusMessage = error.localizedDescription

@@ -24,4 +24,22 @@ final class ApiClientTests: XCTestCase {
         )
         XCTAssertFalse(ApiClient.shared.isUsingMockBackend())
     }
+
+    func testNormalizeUrlHandlesEmptyAndWhitespace() {
+        XCTAssertEqual(ApiClient.normalizeUrl("   "), "")
+        XCTAssertEqual(ApiClient.normalizeUrl("https://api.example.com/v1"), "https://api.example.com/v1/")
+        XCTAssertEqual(ApiClient.normalizeUrl("https://api.example.com/v1/"), "https://api.example.com/v1/")
+    }
+
+    func testInvalidBaseUrlThrowsInvalidURLError() async {
+        ApiClient.shared.setBaseUrlForTesting("")
+        do {
+            _ = try await ApiClient.shared.getNotifications()
+            XCTFail("Expected ApiError.invalidURL")
+        } catch let error as ApiError {
+            XCTAssertEqual(error, .invalidURL)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
 }
