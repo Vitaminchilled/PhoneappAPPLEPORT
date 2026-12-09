@@ -9,6 +9,7 @@ struct BroadcastView: View {
     @State private var isSending = false
     @State private var statusMessage: String?
     @State private var isError = false
+    @State private var errorShakeCount = 0
 
     var body: some View {
         ScrollView {
@@ -18,6 +19,7 @@ struct BroadcastView: View {
                     title: "Broadcast Alert",
                     subtitle: "Send live messages & trigger fan ESP32 Blink LEDs instantly"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Alert title", text: $title)
@@ -70,18 +72,24 @@ struct BroadcastView: View {
                     }
                 }
                 .blinkCard()
+                .blinkShake(trigger: errorShakeCount)
+                .blinkEntrance(delay: 0.10)
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.35, dampingFraction: 0.78), value: statusMessage)
     }
 
     private func sendBroadcast() async {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedMessage = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty, !trimmedMessage.isEmpty else {
-            isError = true
-            statusMessage = "Title and message are required."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                isError = true
+                statusMessage = "Title and message are required."
+                errorShakeCount += 1
+            }
             return
         }
 

@@ -17,6 +17,7 @@ struct InviteCodesView: View {
                     title: "Invite Codes",
                     subtitle: "Create fan codes — tap any code below to copy"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 HStack(spacing: 10) {
                     TextField("Max uses (default 50)", text: $maxUsesText)
@@ -26,17 +27,14 @@ struct InviteCodesView: View {
                     Button {
                         Task { await generateCode() }
                     } label: {
-                        Text(isGenerating ? "..." : "Generate Code")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 13)
-                            .background(BlinkColors.brandPrimary)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(isGenerating ? "..." : "Generate")
                     }
+                    .buttonStyle(BlinkPrimaryButtonStyle())
+                    .frame(width: 120)
                     .disabled(isGenerating)
                 }
                 .blinkCard(padding: 12)
+                .blinkEntrance(delay: 0.08)
 
                 if let copiedBanner {
                     Text(copiedBanner)
@@ -66,6 +64,7 @@ struct InviteCodesView: View {
                         ForEach(codes) { item in
                             Button {
                                 UIPasteboard.general.string = item.code
+                                BlinkHaptics.impact(.light)
                                 copiedBanner = "Copied \(item.code) to clipboard"
                             } label: {
                                 HStack {
@@ -99,7 +98,9 @@ struct InviteCodesView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: codes.map(\.code))
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: copiedBanner)
         .refreshable {
             await loadCodes()
         }

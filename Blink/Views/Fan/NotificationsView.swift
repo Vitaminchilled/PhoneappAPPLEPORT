@@ -18,6 +18,7 @@ struct NotificationsView: View {
                     title: "Live Alerts",
                     subtitle: "Tap an unread alert to mark read & clear your Blink LED"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 if let errorMessage {
                     Text(errorMessage)
@@ -44,7 +45,8 @@ struct NotificationsView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.36, dampingFraction: 0.8), value: notifications.map { "\($0.notificationId)-\($0.readStatus)" })
         .refreshable {
             await loadNotifications()
         }
@@ -111,6 +113,7 @@ struct NotificationsView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             if !alert.readStatus && !markingIds.contains(alert.notificationId) {
+                BlinkHaptics.impact(.light)
                 Task { await markRead(alert) }
             }
         }

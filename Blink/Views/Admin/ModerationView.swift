@@ -15,6 +15,7 @@ struct ModerationView: View {
                     title: "Platform Moderation",
                     subtitle: "Review flagged broadcasts and take immediate action"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 if let statusBanner {
                     Text(statusBanner)
@@ -80,7 +81,9 @@ struct ModerationView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.36, dampingFraction: 0.8), value: items.map(\.itemId))
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statusBanner)
         .refreshable {
             await loadModeration()
         }

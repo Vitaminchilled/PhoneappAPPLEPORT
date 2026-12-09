@@ -9,15 +9,19 @@ struct RootRouterView: View {
                 switch session.currentRole {
                 case .fan:
                     FanDashboardView()
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 case .artist:
                     ArtistDashboardView()
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 case .admin:
                     AdminDashboardView()
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 }
             } else {
                 LoginView()
+                    .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: session.isAuthenticated)
+        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: session.isAuthenticated)
     }
 }

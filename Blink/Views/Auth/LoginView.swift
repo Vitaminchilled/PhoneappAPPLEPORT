@@ -9,6 +9,7 @@ struct LoginView: View {
     @State private var errorMessage: String?
     @State private var showRegister = false
     @State private var showForgotPassword = false
+    @State private var errorShakeCount = 0
 
     var body: some View {
         ZStack {
@@ -27,6 +28,7 @@ struct LoginView: View {
                             .foregroundStyle(BlinkColors.textOnBrandMuted)
                     }
                     .padding(.top, 28)
+                    .blinkEntrance(delay: 0.02)
 
                     // Login Card
                     VStack(alignment: .leading, spacing: 14) {
@@ -79,6 +81,8 @@ struct LoginView: View {
                         .padding(.top, 4)
                     }
                     .blinkCard(padding: 20)
+                    .blinkShake(trigger: errorShakeCount)
+                    .blinkEntrance(delay: 0.10)
 
                     // Quick Demo Sign-In Card
                     VStack(spacing: 10) {
@@ -93,6 +97,7 @@ struct LoginView: View {
                         }
                     }
                     .blinkCard(padding: 16)
+                    .blinkEntrance(delay: 0.18)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
@@ -119,7 +124,10 @@ struct LoginView: View {
     private func performLogin() async {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedEmail.isEmpty, !password.isEmpty else {
-            errorMessage = "Email and password are required."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = "Email and password are required."
+                errorShakeCount += 1
+            }
             return
         }
         isLoading = true
@@ -132,7 +140,10 @@ struct LoginView: View {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = error.localizedDescription
+                errorShakeCount += 1
+            }
         }
     }
 }
@@ -218,7 +229,7 @@ struct ForgotPasswordSheet: View {
                 Spacer()
             }
             .padding(20)
-            .background(BlinkColors.surfaceBg.ignoresSafeArea())
+            .background(BlinkDashboardBackdrop())
             .navigationTitle("Password Recovery")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

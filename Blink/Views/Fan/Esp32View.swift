@@ -52,6 +52,7 @@ struct Esp32View: View {
                         title: "My ESP32 Beacon",
                         subtitle: bleManager.statusMessage
                     )
+                    .blinkEntrance(delay: 0.02)
                     HStack(spacing: 8) {
                         Text(connectionBadgeTitle)
                             .font(.caption2.weight(.bold))
@@ -216,10 +217,13 @@ struct Esp32View: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .blinkCard()
+                .blinkEntrance(delay: 0.14)
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.35, dampingFraction: 0.78), value: bleManager.connectionState)
+        .animation(.spring(response: 0.35, dampingFraction: 0.78), value: actionFeedback)
         .confirmationDialog(
             "Forget ESP32",
             isPresented: $showForgetConfirmation,

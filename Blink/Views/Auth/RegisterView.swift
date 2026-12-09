@@ -11,6 +11,7 @@ struct RegisterView: View {
     @State private var selectedRole: UserRole = .fan
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var errorShakeCount = 0
 
     var body: some View {
         NavigationStack {
@@ -29,6 +30,7 @@ struct RegisterView: View {
                                 .foregroundStyle(BlinkColors.textOnBrandMuted)
                         }
                         .padding(.top, 12)
+                        .blinkEntrance(delay: 0.02)
 
                         VStack(alignment: .leading, spacing: 14) {
                             TextField("Display name / Stage name", text: $username)
@@ -76,6 +78,8 @@ struct RegisterView: View {
                             .disabled(isLoading)
                         }
                         .blinkCard(padding: 20)
+                        .blinkShake(trigger: errorShakeCount)
+                        .blinkEntrance(delay: 0.10)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
@@ -95,19 +99,31 @@ struct RegisterView: View {
         let trimmedName = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty, !trimmedEmail.isEmpty else {
-            errorMessage = "Display name and email are required."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = "Display name and email are required."
+                errorShakeCount += 1
+            }
             return
         }
         guard trimmedEmail.contains("@"), trimmedEmail.contains(".") else {
-            errorMessage = "Please enter a valid email address."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = "Please enter a valid email address."
+                errorShakeCount += 1
+            }
             return
         }
         guard password.count >= 6 else {
-            errorMessage = "Password must be at least 6 characters."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = "Password must be at least 6 characters."
+                errorShakeCount += 1
+            }
             return
         }
         guard password == confirmPassword else {
-            errorMessage = "Passwords do not match."
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = "Passwords do not match."
+                errorShakeCount += 1
+            }
             return
         }
 
@@ -127,7 +143,10 @@ struct RegisterView: View {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                errorMessage = error.localizedDescription
+                errorShakeCount += 1
+            }
         }
     }
 }

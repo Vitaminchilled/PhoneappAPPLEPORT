@@ -15,6 +15,7 @@ struct ArtistVerificationView: View {
                     title: "Creator Verification",
                     subtitle: "Approve or revoke creator broadcast accounts"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 if let statusBanner {
                     Text(statusBanner)
@@ -82,7 +83,9 @@ struct ArtistVerificationView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: queue.map { "\($0.artistId)-\($0.status)" })
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: statusBanner)
         .refreshable {
             await loadQueue()
         }

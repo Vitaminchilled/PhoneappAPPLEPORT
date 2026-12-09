@@ -13,6 +13,7 @@ struct BleTelemetryView: View {
                     title: "BLE Fleet Telemetry",
                     subtitle: "Live ESP32 node health, LED states & admin audit events"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 if let errorMessage {
                     Text(errorMessage)
@@ -62,8 +63,7 @@ struct BleTelemetryView: View {
                             Button("Refresh") {
                                 Task { await loadTelemetry() }
                             }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BlinkColors.brandPrimary)
+                            .buttonStyle(BlinkSecondaryButtonStyle())
                         }
 
                         if summary.recentEvents.isEmpty {
@@ -102,7 +102,8 @@ struct BleTelemetryView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.36, dampingFraction: 0.8), value: summary?.recentEvents.count)
         .refreshable {
             await loadTelemetry()
         }

@@ -21,6 +21,7 @@ struct SubscriptionsView: View {
                         title: "My Artists",
                         subtitle: "Join with an invite code to sync creator broadcasts"
                     )
+                    .blinkEntrance(delay: 0.02)
 
                     Button {
                         inviteCodeInput = ""
@@ -116,7 +117,8 @@ struct SubscriptionsView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.36, dampingFraction: 0.8), value: artists.map(\.artistId))
         .refreshable {
             await loadSubscriptions()
         }
@@ -175,7 +177,7 @@ struct SubscriptionsView: View {
                     Spacer()
                 }
                 .padding(20)
-                .background(BlinkColors.surfaceBg.ignoresSafeArea())
+                .background(BlinkDashboardBackdrop())
                 .navigationTitle("Join an Artist")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

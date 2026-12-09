@@ -13,6 +13,7 @@ struct ArtistAnalyticsView: View {
                     title: "Subscriber Analytics",
                     subtitle: "Live fan reach & ESP32 beacon adoption"
                 )
+                .blinkEntrance(delay: 0.02)
 
                 if let errorMessage {
                     Text(errorMessage)
@@ -38,8 +39,7 @@ struct ArtistAnalyticsView: View {
                             Button("Refresh") {
                                 Task { await loadAnalytics() }
                             }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BlinkColors.brandPrimary)
+                            .buttonStyle(BlinkSecondaryButtonStyle())
                         }
 
                         if analytics.fans.isEmpty {
@@ -82,7 +82,8 @@ struct ArtistAnalyticsView: View {
             }
             .padding(16)
         }
-        .background(BlinkColors.surfaceBg)
+        .background(BlinkDashboardBackdrop())
+        .animation(.spring(response: 0.36, dampingFraction: 0.8), value: analytics?.totalSubscribers)
         .refreshable {
             await loadAnalytics()
         }
