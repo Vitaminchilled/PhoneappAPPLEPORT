@@ -101,8 +101,11 @@ struct BroadcastView: View {
                   let scheme = parsed.scheme?.lowercased(),
                   (scheme == "http" || scheme == "https"),
                   parsed.host != nil else {
-                isError = true
-                statusMessage = "Link URL must be a valid http:// or https:// address."
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                    isError = true
+                    statusMessage = "Link URL must be a valid http:// or https:// address."
+                    errorShakeCount += 1
+                }
                 return
             }
         }
@@ -130,8 +133,11 @@ struct BroadcastView: View {
         } catch is CancellationError {
             return
         } catch {
-            isError = true
-            statusMessage = error.localizedDescription
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                isError = true
+                statusMessage = error.localizedDescription
+                errorShakeCount += 1
+            }
         }
     }
 }

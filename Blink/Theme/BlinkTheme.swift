@@ -277,6 +277,11 @@ struct BlinkPillButtonStyle: ButtonStyle {
             )
             .scaleEffect(configuration.isPressed ? 0.93 : 1.0)
             .animation(.spring(response: 0.24, dampingFraction: 0.58), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, isNowPressed in
+                if isNowPressed {
+                    BlinkHaptics.impact(.light)
+                }
+            }
     }
 }
 

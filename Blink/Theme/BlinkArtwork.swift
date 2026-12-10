@@ -99,8 +99,8 @@ struct BlinkAuthWaveBackground: View {
                     path.closeSubpath()
                 }
                 .fill(BlinkColors.brandAccent.opacity(0.18))
-                .clipShape(BottomWaveShape())
                 .frame(height: waveHeight)
+                .clipShape(BottomWaveShape())
                 .ignoresSafeArea(edges: .top)
 
                 // Prominent translucent secondary cyan wave ribbon
