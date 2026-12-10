@@ -80,9 +80,9 @@ struct BlinkAuthWaveBackground: View {
                 // Atmospheric blue-ice lower canvas with visible bottom wave & beacon
                 BlinkDashboardBackdrop()
 
-                // Primary deep-midnight to vibrant electric cobalt wave
+                // Primary deep-midnight to vibrant electric cobalt & cyan wave
                 LinearGradient(
-                    colors: [Color(hex: 0x020C2B), Color(hex: 0x072EA8), Color(hex: 0x0E6BFF)],
+                    colors: [Color(hex: 0x020A2E), Color(hex: 0x0A35D6), Color(hex: 0x0099FF)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -98,60 +98,60 @@ struct BlinkAuthWaveBackground: View {
                     path.addLine(to: CGPoint(x: w * 0.28, y: waveHeight))
                     path.closeSubpath()
                 }
-                .fill(BlinkColors.brandAccent.opacity(0.18))
+                .fill(Color(hex: 0x00F5FF).opacity(0.28))
                 .frame(height: waveHeight)
                 .clipShape(BottomWaveShape())
                 .ignoresSafeArea(edges: .top)
 
-                // Prominent translucent secondary cyan wave ribbon
+                // High-impact neon cyan secondary wave ribbon
                 SecondaryWaveShape()
-                    .fill(BlinkColors.brandAccent.opacity(0.34))
+                    .fill(Color(hex: 0x00EEFF).opacity(0.48))
                     .frame(height: waveHeight)
                     .clipShape(BottomWaveShape())
                     .ignoresSafeArea(edges: .top)
 
-                // Crisp neon-cyan lower crest stroke
+                // Bright neon-cyan lower crest stroke
                 BottomWaveCrestShape()
-                    .stroke(Color(hex: 0x66ECFF).opacity(0.75), lineWidth: 2.5)
+                    .stroke(Color(hex: 0x8CFFFF).opacity(0.92), lineWidth: 3.0)
                     .frame(height: waveHeight)
 
-                // Prominent glowing cyan & cobalt radial orbs
+                // Radiant glowing cyan & electric-violet radial orbs
                 Circle()
-                    .fill(BlinkColors.brandAccent.opacity(0.34))
+                    .fill(Color(hex: 0x00F5FF).opacity(0.48))
                     .frame(width: 240, height: 240)
-                    .blur(radius: 34)
+                    .blur(radius: 32)
                     .offset(x: w * 0.34, y: drift ? -42 : -62)
 
                 Circle()
-                    .fill(BlinkColors.brandPrimaryLight.opacity(0.30))
+                    .fill(Color(hex: 0x4F46E5).opacity(0.40))
                     .frame(width: 210, height: 210)
-                    .blur(radius: 32)
+                    .blur(radius: 30)
                     .offset(x: -w * 0.36, y: drift ? 74 : 56)
 
-                // Bold concentric Blink radar rings behind the brand logo
+                // Vivid concentric Blink radar rings behind the brand logo
                 ZStack {
                     Circle()
-                        .stroke(Color(hex: 0x80EEFF).opacity(0.44), lineWidth: 2.2)
+                        .stroke(Color(hex: 0x99FAFF).opacity(0.68), lineWidth: 2.6)
                         .frame(width: 144, height: 144)
                         .scaleEffect(drift ? 1.06 : 0.96)
                     Circle()
-                        .stroke(Color(hex: 0x80EEFF).opacity(0.30), lineWidth: 1.8)
+                        .stroke(Color(hex: 0x00F0FF).opacity(0.46), lineWidth: 2.0)
                         .frame(width: 212, height: 212)
                         .scaleEffect(drift ? 1.04 : 0.97)
                     Circle()
-                        .stroke(Color.white.opacity(0.20), lineWidth: 1.4)
+                        .stroke(Color.white.opacity(0.30), lineWidth: 1.6)
                         .frame(width: 288, height: 288)
                 }
                 .offset(y: 44)
 
-                // Crisp starlight sparkles
-                BlinkSparkle(size: 16, color: Color(hex: 0x80EEFF), opacity: drift ? 0.95 : 0.55)
+                // Bright starlight sparkles
+                BlinkSparkle(size: 18, color: Color(hex: 0x99FAFF), opacity: drift ? 1.0 : 0.65)
                     .offset(x: -w * 0.34, y: 54)
-                BlinkSparkle(size: 14, color: .white, opacity: drift ? 0.65 : 0.95)
+                BlinkSparkle(size: 16, color: .white, opacity: drift ? 0.72 : 1.0)
                     .offset(x: w * 0.34, y: 128)
                 Circle()
-                    .fill(BlinkColors.brandAccent.opacity(0.80))
-                    .frame(width: 8, height: 8)
+                    .fill(Color(hex: 0x00F5FF).opacity(0.92))
+                    .frame(width: 9, height: 9)
                     .offset(x: -w * 0.24, y: 200)
             }
             .onAppear {
@@ -175,118 +175,128 @@ struct BlinkDashboardBackdrop: View {
             let h = geo.size.height
 
             ZStack {
-                // Luminous ice-to-cobalt gradient canvas
+                // Vibrant Deep Royal Sapphire to Electric Blue Canvas
                 LinearGradient(
-                    colors: [Color(hex: 0xC7DFFF), Color(hex: 0xDFEDFF), Color(hex: 0xB8D6FF)],
+                    colors: [Color(hex: 0x061D6E), Color(hex: 0x0B47E8), Color(hex: 0x0080FF), Color(hex: 0x05217A)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
 
-                // Prominent upper deep-cobalt sweeping wave
+                // Vivid Diagonal Electric Light Beam
+                Path { path in
+                    path.move(to: CGPoint(x: w * 0.50, y: 0))
+                    path.addLine(to: CGPoint(x: w * 0.86, y: 0))
+                    path.addLine(to: CGPoint(x: w * 0.44, y: h))
+                    path.addLine(to: CGPoint(x: w * 0.08, y: h))
+                    path.closeSubpath()
+                }
+                .fill(Color(hex: 0x00F0FF).opacity(0.22))
+
+                // Vibrant upper deep-cobalt & cyan sweeping wave
                 UpperBackdropWave()
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(hex: 0x0A38B8).opacity(0.28),
-                                BlinkColors.brandPrimary.opacity(0.22),
-                                BlinkColors.brandAccent.opacity(0.12)
+                                Color(hex: 0x031047).opacity(0.75),
+                                Color(hex: 0x0C3BE0).opacity(0.58),
+                                Color(hex: 0x00E5FF).opacity(0.46)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
 
-                // Mid-screen electric cyan flowing ribbon
+                // Mid-screen glowing neon cyan flowing ribbon
                 MidBackdropRibbon()
-                    .fill(Color(hex: 0x00C4FF).opacity(0.24))
+                    .fill(Color(hex: 0x00F0FF).opacity(0.38))
 
-                // Lower sweeping deep-blue aurora wave
+                // Lower sweeping deep-midnight & cobalt aurora wave
                 LowerBackdropWave()
                     .fill(
                         LinearGradient(
                             colors: [
-                                BlinkColors.brandPrimary.opacity(0.24),
-                                Color(hex: 0x06247A).opacity(0.32)
+                                Color(hex: 0x0832BD).opacity(0.68),
+                                Color(hex: 0x030E3D).opacity(0.88)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
 
-                // Prominent luminous radial orbs
+                // Radiant glowing neon-cyan & electric-violet radial orbs
                 Circle()
-                    .fill(BlinkColors.brandPrimary.opacity(0.28))
+                    .fill(Color(hex: 0x00F0FF).opacity(0.45))
                     .frame(width: 240, height: 240)
-                    .blur(radius: 28)
+                    .blur(radius: 26)
                     .position(x: w * 0.92, y: h * 0.12)
-                    .scaleEffect(breathe ? 1.07 : 0.95)
+                    .scaleEffect(breathe ? 1.08 : 0.94)
 
                 Circle()
-                    .fill(BlinkColors.brandAccent.opacity(0.26))
+                    .fill(Color(hex: 0x59D9FF).opacity(0.40))
                     .frame(width: 140, height: 140)
-                    .blur(radius: 20)
+                    .blur(radius: 18)
                     .position(x: w * 0.86, y: h * 0.15)
 
                 Circle()
-                    .fill(Color(hex: 0x00C4FF).opacity(0.30))
+                    .fill(Color(hex: 0x00E5FF).opacity(0.42))
                     .frame(width: 260, height: 260)
-                    .blur(radius: 30)
+                    .blur(radius: 28)
                     .position(x: w * 0.08, y: h * 0.84)
-                    .scaleEffect(breathe ? 0.95 : 1.06)
+                    .scaleEffect(breathe ? 0.94 : 1.07)
 
                 Circle()
-                    .fill(Color(hex: 0x0934B2).opacity(0.20))
-                    .frame(width: 170, height: 170)
+                    .fill(Color(hex: 0x4F46E5).opacity(0.34))
+                    .frame(width: 180, height: 180)
                     .blur(radius: 24)
                     .position(x: w * 0.08, y: h * 0.36)
 
-                // Prominent Blink Beacon Watermark & Concentric Radar Rings (Bottom-Right)
+                // High-contrast Blink Beacon Watermark & Concentric Radar Rings (Bottom-Right)
                 ZStack {
                     Circle()
-                        .stroke(Color(hex: 0x00B8FF).opacity(0.20), lineWidth: 1.8)
+                        .stroke(Color.white.opacity(0.32), lineWidth: 1.8)
                         .frame(width: 248, height: 248)
                         .scaleEffect(breathe ? 1.05 : 0.97)
                     Circle()
-                        .stroke(BlinkColors.brandPrimary.opacity(0.30), lineWidth: 2.2)
+                        .stroke(Color(hex: 0x00E5FF).opacity(0.50), lineWidth: 2.2)
                         .frame(width: 178, height: 178)
                         .scaleEffect(breathe ? 1.04 : 0.98)
                     Circle()
-                        .stroke(Color(hex: 0x0842D6).opacity(0.40), lineWidth: 2.6)
+                        .stroke(Color(hex: 0x66F4FF).opacity(0.72), lineWidth: 2.8)
                         .frame(width: 108, height: 108)
 
                     BlinkEyeEmblem()
-                        .fill(BlinkColors.brandPrimary.opacity(0.14))
+                        .fill(Color(hex: 0x00E5FF).opacity(0.30))
                         .overlay(
                             BlinkEyeEmblem()
-                                .stroke(Color(hex: 0x062994).opacity(0.38), lineWidth: 3.0)
+                                .stroke(Color(hex: 0xA6FAFF).opacity(0.78), lineWidth: 3.2)
                         )
                         .frame(width: 104, height: 66)
 
                     Circle()
-                        .fill(BlinkColors.brandAccent.opacity(0.36))
-                        .frame(width: 36, height: 36)
+                        .fill(Color(hex: 0x00F0FF).opacity(0.65))
+                        .frame(width: 38, height: 38)
 
                     Image(systemName: "bolt.fill")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.65))
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.92))
                 }
                 .position(x: w * 0.82, y: h * 0.82)
 
-                // Top-left crisp radar accent rings
+                // Top-left luminous radar accent rings
                 ZStack {
                     Circle()
-                        .stroke(Color.white.opacity(0.26), lineWidth: 2)
+                        .stroke(Color(hex: 0x80F6FF).opacity(0.48), lineWidth: 2.2)
                         .frame(width: 92, height: 92)
                     Circle()
-                        .stroke(BlinkColors.brandPrimary.opacity(0.16), lineWidth: 1.6)
+                        .stroke(Color.white.opacity(0.28), lineWidth: 1.6)
                         .frame(width: 152, height: 152)
                 }
                 .position(x: w * 0.12, y: h * 0.18)
 
-                // Starlight sparkles
-                BlinkSparkle(size: 18, color: .white, opacity: breathe ? 0.75 : 0.45)
+                // Bright starlight sparkles
+                BlinkSparkle(size: 18, color: .white, opacity: breathe ? 0.95 : 0.60)
                     .position(x: w * 0.22, y: h * 0.27)
-                BlinkSparkle(size: 15, color: BlinkColors.brandAccent, opacity: breathe ? 0.48 : 0.78)
+                BlinkSparkle(size: 16, color: Color(hex: 0x80FAFF), opacity: breathe ? 0.62 : 0.95)
                     .position(x: w * 0.86, y: h * 0.44)
                 BlinkSparkle(size: 15, color: .white, opacity: 0.58)
                     .position(x: w * 0.15, y: h * 0.70)

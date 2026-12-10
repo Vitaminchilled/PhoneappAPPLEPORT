@@ -18,9 +18,9 @@ enum BlinkColors {
     static let brandPulse = Color(hex: 0xFF5A36)
 
     // Surfaces & Neutrals
-    static let surfaceBg = Color(hex: 0xD5E6FF)
-    static let cardBg = Color.white.opacity(0.90)
-    static let cardStroke = Color(hex: 0xB3D0FF)
+    static let surfaceBg = Color(hex: 0x0A35C9)
+    static let cardBg = Color.white.opacity(0.94)
+    static let cardStroke = Color(hex: 0x70E6FF).opacity(0.75)
     static let inputBg = Color(hex: 0xF3F7FF)
     static let textPrimary = Color(hex: 0x081433)
     static let textSecondary = Color(hex: 0x445880)
