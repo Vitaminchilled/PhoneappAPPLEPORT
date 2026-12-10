@@ -1,48 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Blink for Apple Devices Banner">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#04123D"/>
-      <stop offset="50%" stop-color="#061E63"/>
-      <stop offset="100%" stop-color="#0B5FFF"/>
+      <stop offset="0%" stop-color="#020A2E"/>
+      <stop offset="45%" stop-color="#0B47E8"/>
+      <stop offset="82%" stop-color="#0080FF"/>
+      <stop offset="100%" stop-color="#05217A"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#031047" stop-opacity="0.80"/>
+      <stop offset="55%" stop-color="#0C3BE0" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0.52"/>
     </linearGradient>
     <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#00D4FF" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#00D4FF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#00F0FF" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/>
     </radialGradient>
   </defs>
-
   <rect width="1200" height="320" rx="24" fill="url(#bgGrad)"/>
-
-  <!-- Layered Deep-Blue Waves -->
-  <path d="M0,255 C240,195 420,310 680,245 C900,190 1050,260 1200,220 L1200,320 L0,320 Z" fill="#061E63" opacity="0.65"/>
-  <path d="M0,285 C280,235 490,325 760,270 C960,230 1090,285 1200,258 L1200,320 L0,320 Z" fill="#0D3EC9" opacity="0.45"/>
-  <circle cx="1040" cy="70" r="145" fill="url(#glow)"/>
-  <circle cx="170" cy="160" r="110" fill="url(#glow)"/>
-
-  <!-- Blink Logo Mark -->
+  <polygon points="720,0 940,0 740,320 520,320" fill="#00F0FF" opacity="0.20"/>
+  <path d="M0,248 C240,186 420,304 680,238 C900,182 1050,256 1200,214 L1200,320 L0,320 Z" fill="url(#waveGrad)"/>
+  <path d="M0,282 C280,232 490,322 760,266 C960,224 1090,282 1200,252 L1200,320 L0,320 Z" fill="#00F0FF" opacity="0.26"/>
+  <path d="M0,248 C240,186 420,304 680,238 C900,182 1050,256 1200,214" fill="none" stroke="#8CFFFF" stroke-width="2.5" opacity="0.78"/>
+  <circle cx="1040" cy="70" r="155" fill="url(#glow)"/>
+  <circle cx="170" cy="160" r="125" fill="url(#glow)"/>
   <g transform="translate(105, 95)">
-    <rect x="0" y="0" width="130" height="130" rx="30" fill="#04123D" stroke="#00D4FF" stroke-width="3"/>
-    <circle cx="65" cy="65" r="46" fill="none" stroke="#00D4FF" stroke-width="3" stroke-dasharray="14 8" opacity="0.75"/>
-    <circle cx="65" cy="65" r="32" fill="none" stroke="#3D8BFF" stroke-width="3" opacity="0.95"/>
-    <polygon points="70,30 43,70 63,70 57,100 87,58 67,58" fill="#00D4FF"/>
+    <rect x="0" y="0" width="130" height="130" rx="30" fill="#031047" stroke="#00F0FF" stroke-width="3.2"/>
+    <circle cx="65" cy="65" r="46" fill="none" stroke="#00F0FF" stroke-width="3" stroke-dasharray="14 8" opacity="0.82"/>
+    <circle cx="65" cy="65" r="32" fill="none" stroke="#66F4FF" stroke-width="3" opacity="0.95"/>
+    <polygon points="70,30 43,70 63,70 57,100 87,58 67,58" fill="#FFFFFF"/>
   </g>
-
-  <!-- Title & Subtitle -->
   <text x="275" y="140" font-family="-apple-system, BlinkMacSystemFont, SF Pro Display, Segoe UI, sans-serif" font-size="64" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">Blink for Apple</text>
-  <text x="278" y="186" font-family="-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, sans-serif" font-size="24" font-weight="500" fill="#B8D4FF">Native SwiftUI • CoreBluetooth ESP32 LED Sync • iPhone, iPad &amp; Mac</text>
-
-  <!-- Feature Pills -->
+  <text x="278" y="186" font-family="-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, sans-serif" font-size="24" font-weight="500" fill="#CCF7FF">Native SwiftUI • CoreBluetooth ESP32 LED Sync • iPhone, iPad &amp; Mac</text>
   <g transform="translate(278, 214)" font-family="-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif" font-size="15" font-weight="600">
-    <rect x="0" y="0" width="150" height="34" rx="17" fill="#061E63" stroke="#00D4FF" stroke-width="1.5"/>
-    <text x="75" y="22" text-anchor="middle" fill="#E0F2FE">SwiftUI • iOS 17+</text>
-
-    <rect x="164" y="0" width="176" height="34" rx="17" fill="#061E63" stroke="#00D4FF" stroke-width="1.5"/>
-    <text x="252" y="22" text-anchor="middle" fill="#E0F2FE">CoreBluetooth GATT</text>
-
-    <rect x="354" y="0" width="188" height="34" rx="17" fill="#061E63" stroke="#00D4FF" stroke-width="1.5"/>
-    <text x="448" y="22" text-anchor="middle" fill="#E0F2FE">Fan • Artist • Admin</text>
-
-    <rect x="556" y="0" width="166" height="34" rx="17" fill="#061E63" stroke="#00D4FF" stroke-width="1.5"/>
-    <text x="639" y="22" text-anchor="middle" fill="#E0F2FE">BGTaskScheduler</text>
+    <rect x="0" y="0" width="150" height="34" rx="17" fill="#04185E" stroke="#00F0FF" stroke-width="1.6"/>
+    <text x="75" y="22" text-anchor="middle" fill="#E0FCFF">SwiftUI • iOS 17+</text>
+    <rect x="164" y="0" width="176" height="34" rx="17" fill="#04185E" stroke="#00F0FF" stroke-width="1.6"/>
+    <text x="252" y="22" text-anchor="middle" fill="#E0FCFF">CoreBluetooth GATT</text>
+    <rect x="354" y="0" width="188" height="34" rx="17" fill="#04185E" stroke="#00F0FF" stroke-width="1.6"/>
+    <text x="448" y="22" text-anchor="middle" fill="#E0FCFF">Fan • Artist • Admin</text>
+    <rect x="556" y="0" width="172" height="34" rx="17" fill="#04185E" stroke="#00F0FF" stroke-width="1.6"/>
+    <text x="642" y="22" text-anchor="middle" fill="#E0FCFF">Spring &amp; Haptics</text>
   </g>
 </svg>

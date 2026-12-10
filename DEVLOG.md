@@ -4,6 +4,25 @@ A chronological engineering log documenting the full native Apple (Swift / Swift
 
 ---
 
+## `v2.1.0-apple` — Ultra-Vibrant Electric-Blue Artwork, Full-Viewport Clipping & Spring/Haptic Motion
+
+### 1. Ultra-Vibrant Electric-Blue & Neon-Cyan Visual Overhaul
+- Upgraded `BlinkArtwork.swift` (`BlinkDashboardBackdrop`, `BlinkAuthWaveBackground`, `BlinkLogoMark`, `BlinkHeroArtwork`) and `BlinkTheme.swift` (`BlinkDashboardHeader`, `BlinkHeroBanner`, `BlinkCardModifier`) to the vivid deep royal sapphire (`#061D6E`) → electric blue (`#0B47E8` / `#0080FF`) → neon cyan (`#00F0FF`) colorway with diagonal light beams, glowing orbs, concentric radar rings, starlight sparkles, and the luminous Blink Eye beacon watermark.
+- Upgraded frosted surface cards (`BlinkCardModifier`) to translucent white (`0.94` opacity) with luminous cyan border strokes so the vibrant aurora background remains prominent across every screen.
+- Updated `docs/assets/blink-apple-banner.svg` and added `docs/design-reference/` visual reference screens to `README.md`.
+
+### 2. Full-Viewport Backdrop Clipping & Layout Sizing Fixes
+- Added `.frame(width: w, height: h).clipped()` inside `BlinkAuthWaveBackground` and `BlinkDashboardBackdrop` so overflowing orbs and radar rings cut off cleanly at the viewport bounds on iPhone, iPad, and Mac without stretching or squeezing (1:1 parity with Android `centerCrop`).
+- Clipped the diagonal cyan light beam in `BlinkAuthWaveBackground` to `waveHeight` via `BottomWaveShape()`.
+- Moved `GeometryReader` artwork layers in `BlinkDashboardHeader` and `BlinkHeroBanner` into `.background { ... }` on the `HStack` so headers compute intrinsic vertical height cleanly without clipping or over-expanding.
+
+### 3. Spring, Haptic & Ambient Motion System
+- Added spring press-down / release animations and `UIImpactFeedbackGenerator` haptic feedback to `BlinkPrimaryButtonStyle` and `BlinkSecondaryButtonStyle`.
+- Added `.blinkEntrance(delay:)` staggered card entrance animations and `.blinkShake(trigger:)` validation error shakes across `LoginView`, `RegisterView`, `BroadcastView`, and all role dashboards.
+- Animated root screen transitions in `RootRouterView.swift` and added guarded `repeatForever` ambient animations (`guard !pulse / !drift / !breathe else { return }`) to prevent duplicate animations on SwiftUI view re-appearance.
+- Verified on GitHub Actions `macos-15` (Xcode 16.4): **29/29 XCTests passing, 0 Swift compiler warnings**.
+
+---
 ## `v2.0.0-apple` — Complete Native iOS, iPadOS & Mac Port
 
 ### 1. Android → Apple Architectural Mapping

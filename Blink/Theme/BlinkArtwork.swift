@@ -154,6 +154,8 @@ struct BlinkAuthWaveBackground: View {
                     .frame(width: 9, height: 9)
                     .offset(x: -w * 0.24, y: 200)
             }
+            .frame(width: w, height: h, alignment: .top)
+            .clipped()
             .onAppear {
                 guard !drift else { return }
                 withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
@@ -301,6 +303,8 @@ struct BlinkDashboardBackdrop: View {
                 BlinkSparkle(size: 15, color: .white, opacity: 0.58)
                     .position(x: w * 0.15, y: h * 0.70)
             }
+            .frame(width: w, height: h)
+            .clipped()
             .onAppear {
                 guard !breathe else { return }
                 withAnimation(.easeInOut(duration: 3.8).repeatForever(autoreverses: true)) {
