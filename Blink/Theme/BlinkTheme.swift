@@ -288,67 +288,66 @@ struct BlinkDashboardHeader: View {
     let onLogout: () -> Void
 
     var body: some View {
-        ZStack {
-            // Prominent layered header artwork
-            BlinkColors.headerGradient
-            GeometryReader { geo in
-                ZStack {
-                    Path { path in
-                        let w = geo.size.width
-                        let h = geo.size.height
-                        path.move(to: CGPoint(x: w * 0.52, y: 0))
-                        path.addLine(to: CGPoint(x: w * 0.72, y: 0))
-                        path.addLine(to: CGPoint(x: w * 0.60, y: h))
-                        path.addLine(to: CGPoint(x: w * 0.40, y: h))
-                        path.closeSubpath()
+        HStack(spacing: 12) {
+            BlinkLogoMark(size: 42, animated: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(BlinkColors.textOnBrandMuted)
+            }
+            Spacer()
+            Button("Logout", action: onLogout)
+                .buttonStyle(BlinkPillButtonStyle())
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background {
+            ZStack {
+                BlinkColors.headerGradient
+                GeometryReader { geo in
+                    ZStack {
+                        Path { path in
+                            let w = geo.size.width
+                            let h = geo.size.height
+                            path.move(to: CGPoint(x: w * 0.52, y: 0))
+                            path.addLine(to: CGPoint(x: w * 0.72, y: 0))
+                            path.addLine(to: CGPoint(x: w * 0.60, y: h))
+                            path.addLine(to: CGPoint(x: w * 0.40, y: h))
+                            path.closeSubpath()
+                        }
+                        .fill(BlinkColors.brandAccent.opacity(0.18))
+
+                        Path { path in
+                            let w = geo.size.width
+                            let h = geo.size.height
+                            path.move(to: CGPoint(x: w * 0.32, y: h))
+                            path.addCurve(
+                                to: CGPoint(x: w, y: h * 0.24),
+                                control1: CGPoint(x: w * 0.54, y: h * 0.45),
+                                control2: CGPoint(x: w * 0.78, y: h * 0.85)
+                            )
+                            path.addLine(to: CGPoint(x: w, y: h))
+                            path.closeSubpath()
+                        }
+                        .fill(BlinkColors.brandAccent.opacity(0.32))
+
+                        Circle()
+                            .stroke(Color(hex: 0x80EEFF).opacity(0.42), lineWidth: 1.8)
+                            .frame(width: 64, height: 64)
+                            .position(x: geo.size.width - 36, y: 20)
+
+                        Circle()
+                            .stroke(Color.white.opacity(0.24), lineWidth: 1.4)
+                            .frame(width: 112, height: 112)
+                            .position(x: geo.size.width - 36, y: 20)
                     }
-                    .fill(BlinkColors.brandAccent.opacity(0.18))
-
-                    Path { path in
-                        let w = geo.size.width
-                        let h = geo.size.height
-                        path.move(to: CGPoint(x: w * 0.32, y: h))
-                        path.addCurve(
-                            to: CGPoint(x: w, y: h * 0.24),
-                            control1: CGPoint(x: w * 0.54, y: h * 0.45),
-                            control2: CGPoint(x: w * 0.78, y: h * 0.85)
-                        )
-                        path.addLine(to: CGPoint(x: w, y: h))
-                        path.closeSubpath()
-                    }
-                    .fill(BlinkColors.brandAccent.opacity(0.32))
-
-                    Circle()
-                        .stroke(Color(hex: 0x80EEFF).opacity(0.42), lineWidth: 1.8)
-                        .frame(width: 64, height: 64)
-                        .position(x: geo.size.width - 36, y: 20)
-
-                    Circle()
-                        .stroke(Color.white.opacity(0.24), lineWidth: 1.4)
-                        .frame(width: 112, height: 112)
-                        .position(x: geo.size.width - 36, y: 20)
                 }
             }
             .clipped()
-
-            HStack(spacing: 12) {
-                BlinkLogoMark(size: 42, animated: true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(.white)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(BlinkColors.textOnBrandMuted)
-                }
-                Spacer()
-                Button("Logout", action: onLogout)
-                    .buttonStyle(BlinkPillButtonStyle())
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
         }
-        .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(BlinkColors.brandAccent.opacity(0.55))
@@ -363,68 +362,68 @@ struct BlinkHeroBanner: View {
     let subtitle: String
 
     var body: some View {
-        ZStack {
-            BlinkColors.heroBannerGradient
+        HStack(spacing: 14) {
+            BlinkHeroArtwork(kind: kind, size: 60)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(BlinkColors.textOnBrandMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background {
+            ZStack {
+                BlinkColors.heroBannerGradient
 
-            GeometryReader { geo in
-                ZStack {
-                    Path { path in
-                        let w = geo.size.width
-                        let h = geo.size.height
-                        path.move(to: CGPoint(x: w * 0.58, y: 0))
-                        path.addLine(to: CGPoint(x: w * 0.78, y: 0))
-                        path.addLine(to: CGPoint(x: w * 0.65, y: h))
-                        path.addLine(to: CGPoint(x: w * 0.45, y: h))
-                        path.closeSubpath()
+                GeometryReader { geo in
+                    ZStack {
+                        Path { path in
+                            let w = geo.size.width
+                            let h = geo.size.height
+                            path.move(to: CGPoint(x: w * 0.58, y: 0))
+                            path.addLine(to: CGPoint(x: w * 0.78, y: 0))
+                            path.addLine(to: CGPoint(x: w * 0.65, y: h))
+                            path.addLine(to: CGPoint(x: w * 0.45, y: h))
+                            path.closeSubpath()
+                        }
+                        .fill(BlinkColors.brandAccent.opacity(0.16))
+
+                        Path { path in
+                            let w = geo.size.width
+                            let h = geo.size.height
+                            path.move(to: CGPoint(x: w * 0.30, y: h))
+                            path.addCurve(
+                                to: CGPoint(x: w, y: h * 0.40),
+                                control1: CGPoint(x: w * 0.52, y: h * 0.60),
+                                control2: CGPoint(x: w * 0.74, y: h * 0.90)
+                            )
+                            path.addLine(to: CGPoint(x: w, y: h))
+                            path.closeSubpath()
+                        }
+                        .fill(BlinkColors.brandAccent.opacity(0.28))
+
+                        Circle()
+                            .stroke(Color(hex: 0x80EEFF).opacity(0.38), lineWidth: 1.8)
+                            .frame(width: 66, height: 66)
+                            .position(x: geo.size.width - 36, y: 32)
+
+                        Circle()
+                            .stroke(Color.white.opacity(0.22), lineWidth: 1.4)
+                            .frame(width: 116, height: 116)
+                            .position(x: geo.size.width - 36, y: 32)
+
+                        BlinkSparkle(size: 13, color: .white, opacity: 0.85)
+                            .position(x: geo.size.width - 66, y: 22)
                     }
-                    .fill(BlinkColors.brandAccent.opacity(0.16))
-
-                    Path { path in
-                        let w = geo.size.width
-                        let h = geo.size.height
-                        path.move(to: CGPoint(x: w * 0.30, y: h))
-                        path.addCurve(
-                            to: CGPoint(x: w, y: h * 0.40),
-                            control1: CGPoint(x: w * 0.52, y: h * 0.60),
-                            control2: CGPoint(x: w * 0.74, y: h * 0.90)
-                        )
-                        path.addLine(to: CGPoint(x: w, y: h))
-                        path.closeSubpath()
-                    }
-                    .fill(BlinkColors.brandAccent.opacity(0.28))
-
-                    Circle()
-                        .stroke(Color(hex: 0x80EEFF).opacity(0.38), lineWidth: 1.8)
-                        .frame(width: 66, height: 66)
-                        .position(x: geo.size.width - 36, y: 32)
-
-                    Circle()
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1.4)
-                        .frame(width: 116, height: 116)
-                        .position(x: geo.size.width - 36, y: 32)
-
-                    BlinkSparkle(size: 13, color: .white, opacity: 0.85)
-                        .position(x: geo.size.width - 66, y: 22)
                 }
             }
             .clipped()
-
-            HStack(spacing: 14) {
-                BlinkHeroArtwork(kind: kind, size: 60)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(BlinkColors.textOnBrandMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(16)
         }
-        .fixedSize(horizontal: false, vertical: true)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)

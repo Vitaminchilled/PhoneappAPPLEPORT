@@ -58,7 +58,7 @@ struct BlinkLogoMark: View {
         .shadow(color: BlinkColors.brandAccent.opacity(0.38), radius: 12, x: 0, y: 5)
         .offset(y: animated && pulse ? -3 : 0)
         .onAppear {
-            guard animated else { return }
+            guard animated, !pulse else { return }
             withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                 pulse = true
             }
@@ -155,6 +155,7 @@ struct BlinkAuthWaveBackground: View {
                     .offset(x: -w * 0.24, y: 200)
             }
             .onAppear {
+                guard !drift else { return }
                 withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
                     drift = true
                 }
@@ -291,6 +292,7 @@ struct BlinkDashboardBackdrop: View {
                     .position(x: w * 0.15, y: h * 0.70)
             }
             .onAppear {
+                guard !breathe else { return }
                 withAnimation(.easeInOut(duration: 3.8).repeatForever(autoreverses: true)) {
                     breathe = true
                 }
@@ -510,6 +512,7 @@ struct BlinkHeroArtwork: View {
         }
         .offset(y: pulse ? -2.5 : 0)
         .onAppear {
+            guard !pulse else { return }
             withAnimation(.easeInOut(duration: 2.3).repeatForever(autoreverses: true)) {
                 pulse = true
             }
