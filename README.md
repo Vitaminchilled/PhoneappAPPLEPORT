@@ -6,37 +6,31 @@
   <a href="https://github.com/Vitaminchilled/PhoneappAPPLEPORT/actions/workflows/ios-ci.yml">
     <img src="https://github.com/Vitaminchilled/PhoneappAPPLEPORT/actions/workflows/ios-ci.yml/badge.svg" alt="Apple Build & XCTest CI"/>
   </a>
-  <img src="https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20iPadOS%20%7C%20macOS-0B47E8?style=flat-square&logo=apple&logoColor=white" alt="Apple Platforms"/>
-  <img src="https://img.shields.io/badge/Language-Swift%205.9%20%2B%20SwiftUI-061D6E?style=flat-square&logo=swift&logoColor=white" alt="SwiftUI"/>
-  <img src="https://img.shields.io/badge/Hardware-CoreBluetooth%20ESP32-0080FF?style=flat-square&logo=bluetooth&logoColor=white" alt="CoreBluetooth"/>
-  <img src="https://img.shields.io/badge/XCTest%20Suite-29%2F29%20Passing-16A34A?style=flat-square" alt="XCTest Passing"/>
+  <img src="https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20iPadOS%20%7C%20macOS-E68443?style=flat-square&logo=apple&logoColor=white" alt="Apple Platforms"/>
+  <img src="https://img.shields.io/badge/Language-Swift%205.9%20%2B%20SwiftUI-69707D?style=flat-square&logo=swift&logoColor=white" alt="SwiftUI"/>
+  <img src="https://img.shields.io/badge/Hardware-CoreBluetooth%20ESP32-B85E25?style=flat-square&logo=bluetooth&logoColor=white" alt="CoreBluetooth"/>
+  <img src="https://img.shields.io/badge/XCTest%20Suite-29%2F29%20Passing-2A9D7C?style=flat-square" alt="XCTest Passing"/>
 </p>
 
-**Blink for Apple** (`PhoneappAPPLEPORT`) is the native **Swift / SwiftUI / CoreBluetooth** port of the **Blink IoT Fan Notification & ESP32 BLE LED Platform** (originally built for Android in [Vitaminchilled/Phoneapp](https://github.com/Vitaminchilled/Phoneapp)). It runs natively on **iPhone**, **iPad**, and **Mac (Catalyst / Apple Silicon)** with 1:1 API, ESP32 firmware, ultra-vibrant electric-blue & neon-cyan visual design, spring/haptic motion, and cross-role feature parity.
+**Blink for Apple** (`PhoneappAPPLEPORT`) is the native **Swift / SwiftUI / CoreBluetooth** port of the **Blink IoT Fan Notification & ESP32 BLE LED Platform** (originally built for Android in [Vitaminchilled/Phoneapp](https://github.com/Vitaminchilled/Phoneapp)). It runs natively on **iPhone**, **iPad**, and **Mac (Catalyst / Apple Silicon)** with 1:1 API, ESP32 firmware, harmonized **Light Orange & Light Grey** visual design, spring/haptic motion, and cross-role feature parity.
 
-> 📋 See **[DEVLOG.md](DEVLOG.md)** for the full Android-to-Apple architectural mapping, visual/motion release notes, and engineering changelog.
-
----
-
-## What's New in `v2.1.0-apple` — Ultra-Vibrant SwiftUI Artwork, Clipped Backdrops & Spring Motion
-
-- **Ultra-Vibrant Electric-Blue & Neon-Cyan SwiftUI Artwork (`BlinkArtwork.swift`, `BlinkTheme.swift`):**
-  - Upgraded `BlinkDashboardBackdrop`, `BlinkAuthWaveBackground`, `BlinkDashboardHeader`, and `BlinkHeroBanner` with a deep royal sapphire (`#061D6E`) → electric blue (`#0B47E8` / `#0080FF`) → neon cyan (`#00F0FF`) aurora gradient, diagonal electric light beams, glowing radial orbs, concentric radar rings, starlight sparkles, and a luminous Blink Eye + lightning bolt beacon watermark.
-  - Upgraded frosted surface cards (`BlinkCardModifier`) to translucent crisp white (`0.94` opacity) with luminous cyan edge borders and soft elevation shadows so the vibrant background pops cleanly around every card.
-- **Full-Viewport Edge-Clipped Backdrops (No Stretching):**
-  - `BlinkAuthWaveBackground` and `BlinkDashboardBackdrop` render circular radar rings, orbs, and the Blink beacon at exact 1:1 aspect ratios and apply `.frame(width: w, height: h).clipped()` inside edge-to-edge `GeometryReader` canvases so overflow cuts off cleanly on iPhone, iPad, and Mac windows without squeezing.
-  - Clipped the auth wave diagonal light beam strictly to `waveHeight` via `BottomWaveShape()`.
-- **Native Spring & Haptic Micro-Interactions (`BlinkTheme.swift`, `RootRouterView.swift`, all 14 SwiftUI views):**
-  - **Spring Button Styles + UIKit Haptics:** `BlinkPrimaryButtonStyle` and `BlinkSecondaryButtonStyle` deliver tactile press-down scale (`0.94x`), crisp spring release, and `UIImpactFeedbackGenerator` feedback.
-  - **Staggered Entrance & Error Shake:** Added `.blinkEntrance(delay:)` for smooth cascading card appearances and `.blinkShake(trigger:)` for validation errors across `LoginView`, `RegisterView`, and `BroadcastView`.
-  - **Ambient Artwork Motion:** Guarded `repeatForever` breathing/floating animations on `BlinkLogoMark`, `BlinkHeroArtwork`, `BlinkAuthWaveBackground`, and `BlinkDashboardBackdrop` (`guard !pulse / !drift / !breathe else { return }`), preventing duplicate animations on SwiftUI re-renders.
-  - **Smooth Role & Tab Transitions:** Animated root routing in `RootRouterView` and moved `GeometryReader` header/banner artwork into `.background { ... }` so headers size naturally without vertical stretching.
+> 📋 See **[DEVLOG.md](DEVLOG.md)** for the full Android-to-Apple architectural mapping, colorway & motion release notes, and engineering changelog.
 
 ---
 
-## Visual Design & Screen Previews (1:1 UI Parity)
+## What's New in `v2.2.0-apple` — Balanced Light Orange & Light Grey Theme + Verified Artist Previews
 
-> *Note: Reference captures below were taken from the companion Blink Android `v2.1.0` build running the exact same colorway, vector motifs, cards, and role workflows. Blink for Apple reproduces every screen natively in SwiftUI (`BlinkTheme.swift` & `BlinkArtwork.swift`) for iOS 17+, iPadOS, and macOS.*
+- **Harmonized Light Orange & Light Grey SwiftUI Palette (`BlinkTheme.swift`, `BlinkArtwork.swift`, `Assets.xcassets`):**
+  - Redesigned `BlinkColors`, `BlinkDashboardBackdrop`, `BlinkAuthWaveBackground`, `BlinkDashboardHeader`, `BlinkHeroBanner`, `BlinkLogoMark`, `AccentColor`, and the 1024px `AppIcon.png` around an airy light-grey canvas (`#EFF1F4` / `#F3F4F6`) paired with warm light-orange accents (`#E68443` / `#EE9658` / `#F6B685`), crisp frosted white cards (`#DDE1E8` strokes), and calm slate typography (`#2B2F38` / `#69707D`) so accents complement each other without overpowering.
+- **Full-Viewport Edge-Clipped Backdrops & Native Spring/Haptic Motion:**
+  - `BlinkAuthWaveBackground` and `BlinkDashboardBackdrop` clip cleanly to viewport bounds without stretching on iPhone, iPad, and Mac, paired with `BlinkPrimaryButtonStyle`/`BlinkSecondaryButtonStyle` spring & haptic feedback, `.blinkEntrance(delay:)` staggered card entrances, `.blinkShake(trigger:)` validation shakes, and guarded ambient animations.
+- **Corrected Artist Studio Previews:** Replaced all 11 visual reference captures in `docs/design-reference/` with the verified `v2.2.0` Light Orange & Light Grey screens, fixing the Artist Studio previews (`06_artist_broadcast.png`, `07_artist_invites.png`, `08_artist_analytics.png`) so they accurately display Broadcast Composer, Invite Codes, and Subscriber Analytics.
+
+---
+
+## Visual Design & Screen Previews (1:1 UI Parity — Updated for `v2.2.0`)
+
+> *Note: Reference captures below were taken from the companion Blink Android `v2.2.0` build running the exact same Light Orange & Light Grey colorway, vector motifs, cards, and role workflows. Blink for Apple reproduces every screen natively in SwiftUI (`BlinkTheme.swift` & `BlinkArtwork.swift`) for iOS 17+, iPadOS, and macOS.*
 
 ### Authentication & Onboarding (`LoginView`, `RegisterView`)
 | Blink Sign-In (Cropped Backdrop & Quick Demo Roles) | Create Account (Fan / Artist) |
@@ -89,7 +83,7 @@ flowchart LR
 
 ### Multi-Role SwiftUI Dashboards
 - **Blink Fan Hub (`FanDashboardView`):**
-  - **Alerts:** Live creator alerts with cyan unread badges, CTA link buttons, pull-to-refresh, and tap-to-mark-read ESP32 LED clearing.
+  - **Alerts:** Live creator alerts with warm light-orange unread badges, CTA link buttons, pull-to-refresh, and tap-to-mark-read ESP32 LED clearing.
   - **My ESP32:** `CoreBluetooth` scanner with RSSI display, saved device auto-reconnect, **Save to Account** & **Forget ESP32**, manual **Blink / Solid On / Off** buttons, and **Heartbeat Ping**.
   - **Artists:** Subscribed artist list, **Join with Invite Code** sheet, and one-tap unsubscribe.
 - **Blink Studio (`ArtistDashboardView`):**
@@ -172,7 +166,7 @@ Blink-iOS/
 │   ├── Networking/                      # TokenManager (Keychain), ApiClient, MockBackendURLProtocol
 │   ├── BLE/                             # BleManager (CoreBluetooth, State Restoration, Backoff, Write Queue)
 │   ├── Sync/                            # NotificationSyncManager (BGTaskScheduler + UNUserNotifications)
-│   ├── Theme/                           # BlinkTheme (Vibrant Palette & Spring Styles) & BlinkArtwork (Clipped Aurora/Beacon)
+│   ├── Theme/                           # BlinkTheme (Light Orange & Light Grey Palette & Springs) & BlinkArtwork (Clipped Backdrop)
 │   ├── Views/
 │   │   ├── Auth/                        # LoginView, RegisterView, ForgotPasswordSheet
 │   │   ├── Fan/                         # FanDashboardView, NotificationsView, Esp32View, SubscriptionsView

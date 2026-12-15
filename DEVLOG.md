@@ -4,6 +4,18 @@ A chronological engineering log documenting the full native Apple (Swift / Swift
 
 ---
 
+## `v2.2.0-apple` — Balanced Light Orange & Light Grey Colorway + Verified Artist Previews
+
+### 1. Balanced Light Orange & Light Grey SwiftUI Palette
+- Updated `BlinkColors`, `BlinkCardModifier`, `BlinkPrimaryButtonStyle`, `BlinkDashboardHeader`, and `BlinkHeroBanner` in `BlinkTheme.swift` to the airy light-grey (`#EFF1F4`, `#F5F6F8`, `#DDE1E8`, `#2B2F38`, `#69707D`) and warm light-orange (`#E68443`, `#EE9658`, `#F6B685`, `#FCE9DA`, `#B85E25`) colorway so orange accents and grey neutrals balance cleanly without overpowering one another.
+- Updated `BlinkLogoMark`, `BlinkAuthWaveBackground`, and `BlinkDashboardBackdrop` in `BlinkArtwork.swift` to match Android's light-grey aurora backdrop, warm light-orange header wave, and soft apricot/silver radar rings & Blink beacon watermark.
+- Updated `Assets.xcassets/AccentColor.colorset` (`#E68443`) and regenerated the 1024px `AppIcon.appiconset/AppIcon.png` in the slate-grey & light-orange brand gradient.
+
+### 2. Corrected Artist Studio README Previews & Banner
+- Replaced all 11 visual reference images in `docs/design-reference/` with the verified `v2.2.0` captures, fixing `06_artist_broadcast.png`, `07_artist_invites.png`, and `08_artist_analytics.png` so the Artist Studio section shows the actual Broadcast Composer, Invite Codes, and Subscriber Analytics dashboards instead of the Fan Hub.
+- Updated `docs/assets/blink-apple-banner.svg` and `README.md` badges to match the new Light Orange & Light Grey visual identity.
+
+---
 ## `v2.1.0-apple` — Ultra-Vibrant Electric-Blue Artwork, Full-Viewport Clipping & Spring/Haptic Motion
 
 ### 1. Ultra-Vibrant Electric-Blue & Neon-Cyan Visual Overhaul

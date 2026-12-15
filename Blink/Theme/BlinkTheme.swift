@@ -4,36 +4,36 @@ import UIKit
 #endif
 
 enum BlinkColors {
-    // Vibrant Deep Blue Brand Palette (1:1 parity with Android Blink)
-    static let brandPrimary = Color(hex: 0x0B5FFF)
-    static let brandPrimaryDark = Color(hex: 0x061E63)
-    static let brandPrimaryDeep = Color(hex: 0x04123D)
-    static let brandPrimaryMid = Color(hex: 0x0D3EC9)
-    static let brandPrimaryLight = Color(hex: 0x3D8BFF)
-    static let brandPrimaryContainer = Color(hex: 0xD9E8FF)
+    // Balanced Light Orange & Light Grey Brand Palette (1:1 parity with Android Blink)
+    static let brandPrimary = Color(hex: 0xE68443)
+    static let brandPrimaryDark = Color(hex: 0xB85E25)
+    static let brandPrimaryDeep = Color(hex: 0x545B66)
+    static let brandPrimaryMid = Color(hex: 0xEE9658)
+    static let brandPrimaryLight = Color(hex: 0xF6B685)
+    static let brandPrimaryContainer = Color(hex: 0xFCE9DA)
 
-    static let brandAccent = Color(hex: 0x00D4FF)
-    static let brandAccentDark = Color(hex: 0x0086B3)
-    static let brandAccentContainer = Color(hex: 0xD6F6FF)
-    static let brandPulse = Color(hex: 0xFF5A36)
+    static let brandAccent = Color(hex: 0xF5A66D)
+    static let brandAccentDark = Color(hex: 0x7A828E)
+    static let brandAccentContainer = Color(hex: 0xECEFF3)
+    static let brandPulse = Color(hex: 0xEA7D35)
 
-    // Surfaces & Neutrals
-    static let surfaceBg = Color(hex: 0x0A35C9)
-    static let cardBg = Color.white.opacity(0.94)
-    static let cardStroke = Color(hex: 0x70E6FF).opacity(0.75)
-    static let inputBg = Color(hex: 0xF3F7FF)
-    static let textPrimary = Color(hex: 0x081433)
-    static let textSecondary = Color(hex: 0x445880)
-    static let textOnBrandMuted = Color(hex: 0xB8D4FF)
+    // Light Grey Surfaces & Balanced Slate Neutrals
+    static let surfaceBg = Color(hex: 0xEFF1F4)
+    static let cardBg = Color.white.opacity(0.96)
+    static let cardStroke = Color(hex: 0xDDE1E8)
+    static let inputBg = Color(hex: 0xF5F6F8)
+    static let textPrimary = Color(hex: 0x2B2F38)
+    static let textSecondary = Color(hex: 0x69707D)
+    static let textOnBrandMuted = Color(hex: 0xFFF3E8)
 
-    static let errorRed = Color(hex: 0xD93025)
-    static let errorContainer = Color(hex: 0xFDECEC)
-    static let successGreen = Color(hex: 0x0D9488)
-    static let successContainer = Color(hex: 0xE6F7F5)
+    static let errorRed = Color(hex: 0xD14338)
+    static let errorContainer = Color(hex: 0xFDEEEC)
+    static let successGreen = Color(hex: 0x2A9D7C)
+    static let successContainer = Color(hex: 0xE9F7F2)
 
     static var headerGradient: LinearGradient {
         LinearGradient(
-            colors: [brandPrimaryDeep, brandPrimaryDark, brandPrimaryMid, brandPrimary],
+            colors: [Color(hex: 0xD47438), Color(hex: 0xEA9054), Color(hex: 0xF4AF7B)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -41,7 +41,7 @@ enum BlinkColors {
 
     static var heroBannerGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0x04154A), Color(hex: 0x0B3DC7), Color(hex: 0x0F74FF)],
+            colors: [Color(hex: 0xD37338), Color(hex: 0xE88E51), Color(hex: 0xF4B07C)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -92,7 +92,7 @@ struct BlinkCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(BlinkColors.cardStroke, lineWidth: 1.2)
             )
-            .shadow(color: BlinkColors.brandPrimaryDeep.opacity(0.11), radius: 12, x: 0, y: 5)
+            .shadow(color: Color(hex: 0x2B2F38).opacity(0.07), radius: 10, x: 0, y: 4)
     }
 }
 
@@ -183,7 +183,7 @@ struct BlinkPrimaryButtonStyle: ButtonStyle {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [backgroundColor, BlinkColors.brandPrimaryMid],
+                                    colors: [backgroundColor, backgroundColor.opacity(0.88)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -323,7 +323,7 @@ struct BlinkDashboardHeader: View {
                             path.addLine(to: CGPoint(x: w * 0.40, y: h))
                             path.closeSubpath()
                         }
-                        .fill(BlinkColors.brandAccent.opacity(0.18))
+                        .fill(Color(hex: 0xFFF5EC).opacity(0.16))
 
                         Path { path in
                             let w = geo.size.width
@@ -337,10 +337,10 @@ struct BlinkDashboardHeader: View {
                             path.addLine(to: CGPoint(x: w, y: h))
                             path.closeSubpath()
                         }
-                        .fill(BlinkColors.brandAccent.opacity(0.32))
+                        .fill(Color(hex: 0xFCE1CA).opacity(0.28))
 
                         Circle()
-                            .stroke(Color(hex: 0x80EEFF).opacity(0.42), lineWidth: 1.8)
+                            .stroke(Color(hex: 0xFFF4EB).opacity(0.46), lineWidth: 1.8)
                             .frame(width: 64, height: 64)
                             .position(x: geo.size.width - 36, y: 20)
 
@@ -396,7 +396,7 @@ struct BlinkHeroBanner: View {
                             path.addLine(to: CGPoint(x: w * 0.45, y: h))
                             path.closeSubpath()
                         }
-                        .fill(BlinkColors.brandAccent.opacity(0.16))
+                        .fill(Color(hex: 0xFFF5EC).opacity(0.14))
 
                         Path { path in
                             let w = geo.size.width
@@ -410,10 +410,10 @@ struct BlinkHeroBanner: View {
                             path.addLine(to: CGPoint(x: w, y: h))
                             path.closeSubpath()
                         }
-                        .fill(BlinkColors.brandAccent.opacity(0.28))
+                        .fill(Color(hex: 0xFFE5CE).opacity(0.22))
 
                         Circle()
-                            .stroke(Color(hex: 0x80EEFF).opacity(0.38), lineWidth: 1.8)
+                            .stroke(Color(hex: 0xFFF2E6).opacity(0.36), lineWidth: 1.8)
                             .frame(width: 66, height: 66)
                             .position(x: geo.size.width - 36, y: 32)
 
@@ -432,8 +432,8 @@ struct BlinkHeroBanner: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color(hex: 0x75D8FF).opacity(0.55), lineWidth: 1.2)
+                .stroke(Color(hex: 0xF9D7BA).opacity(0.75), lineWidth: 1.2)
         )
-        .shadow(color: BlinkColors.brandPrimaryDark.opacity(0.28), radius: 14, x: 0, y: 7)
+        .shadow(color: BlinkColors.brandPrimaryDark.opacity(0.18), radius: 12, x: 0, y: 5)
     }
 }
