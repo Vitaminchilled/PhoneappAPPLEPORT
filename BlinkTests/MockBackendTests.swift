@@ -69,13 +69,13 @@ final class MockBackendTests: XCTestCase {
         XCTAssertEqual(queueAfter.first(where: { $0.artistId == 6 })?.status, "REVOKED")
 
         let initialMod = try await ApiClient.shared.getModerationQueue()
-        XCTAssertEqual(initialMod.count, 4)
+        XCTAssertEqual(initialMod.count, 9)
 
         _ = try await ApiClient.shared.submitModerationAction(itemId: 301, action: "REMOVE")
         _ = try await ApiClient.shared.submitModerationAction(itemId: 302, action: "DISMISS")
 
         let afterMod = try await ApiClient.shared.getModerationQueue()
-        XCTAssertEqual(afterMod.count, 2)
+        XCTAssertEqual(afterMod.count, 7)
 
         let telemetry = try await ApiClient.shared.getBleTelemetry()
         let eventTypes = telemetry.recentEvents.map(\.eventType)
@@ -112,15 +112,21 @@ final class MockBackendTests: XCTestCase {
     }
 
     func testInviteCodeGenerationRedemptionUnsubscribeAndEsp32PairForget() async throws {
-        let generated = try await ApiClient.shared.createInviteCode(maxUses: 25)
+        let generated = try await ApiClient.shared.createInviteCode(
+            maxUses: 25,
+            groupName: "Backstage Pass",
+            description: "Soundcheck access"
+        )
         XCTAssertEqual(generated.code, "NOVA-100")
+        XCTAssertEqual(generated.groupName, "Backstage Pass")
+        XCTAssertEqual(generated.description, "Soundcheck access")
 
         let allCodes = try await ApiClient.shared.getInviteCodes()
         XCTAssertTrue(allCodes.contains(where: { $0.code == "NOVA-100" }))
 
         _ = try await ApiClient.shared.joinWithInviteCode("SOLAR-2026")
         let subsAfterJoin = try await ApiClient.shared.getSubscriptions()
-        XCTAssertTrue(subsAfterJoin.contains(where: { $0.stageName == "Solaris Live" }))
+        XCTAssertTrue(subsAfterJoin.contains(where: { $0.stageName == "Solaris Live" && $0.groupName == "Solaris Launch Squad" }))
 
         _ = try await ApiClient.shared.unsubscribe(artistId: 5)
         let subsAfterUnsub = try await ApiClient.shared.getSubscriptions()
@@ -141,17 +147,25 @@ final class MockBackendTests: XCTestCase {
         XCTAssertEqual(afterTelemetry.activeNodes, beforeTelemetry.activeNodes)
     }
 
-    func testDuplicateInviteRedemptionDoesNotConsumeExtraUsesAndInvalidModerationActionFails() async throws {
+    func testDuplicateInviteRedemptionIsIdempotentAndInvalidModerationActionFails() async throws {
         let beforeCodes = try await ApiClient.shared.getInviteCodes()
-        let novaBefore = try XCTUnwrap(beforeCodes.first(where: { $0.code == "NOVA-2026" }))
+        let vipBefore = try XCTUnwrap(beforeCodes.first(where: { $0.code == "VIP-BACKSTAGE" }))
 
-        // Fan is already subscribed to DJ Nova (artistId 2), so redeeming NOVA-2026 should not burn a use
-        let msg = try await ApiClient.shared.joinWithInviteCode("NOVA-2026")
-        XCTAssertTrue(msg.message.contains("Already subscribed"))
+        // Alex Fan is already a member of VIP-BACKSTAGE, so re-joining must not inflate uses or ESP32 count
+        let msg = try await ApiClient.shared.joinWithInviteCode("VIP-BACKSTAGE")
+        XCTAssertTrue(msg.message.contains("DJ Nova"))
 
         let afterCodes = try await ApiClient.shared.getInviteCodes()
-        let novaAfter = try XCTUnwrap(afterCodes.first(where: { $0.code == "NOVA-2026" }))
-        XCTAssertEqual(novaAfter.uses, novaBefore.uses)
+        let vipAfter = try XCTUnwrap(afterCodes.first(where: { $0.code == "VIP-BACKSTAGE" }))
+        XCTAssertEqual(vipAfter.uses, vipBefore.uses)
+        XCTAssertEqual(vipAfter.activeEsp32Count, vipBefore.activeEsp32Count)
+
+        // External artist code joined twice should only increment groupMemberCount once
+        _ = try await ApiClient.shared.joinWithInviteCode("SOLAR-2026")
+        let solarFirst = try XCTUnwrap((try await ApiClient.shared.getSubscriptions()).first(where: { $0.artistId == 5 }))
+        _ = try await ApiClient.shared.joinWithInviteCode("SOLAR-2026")
+        let solarSecond = try XCTUnwrap((try await ApiClient.shared.getSubscriptions()).first(where: { $0.artistId == 5 }))
+        XCTAssertEqual(solarSecond.groupMemberCount, solarFirst.groupMemberCount)
 
         do {
             _ = try await ApiClient.shared.submitModerationAction(itemId: 301, action: "INVALID")
@@ -217,22 +231,35 @@ final class MockBackendTests: XCTestCase {
         XCTAssertEqual(afterUnpair.recentEvents.first?.eventType, "DEVICE_UNPAIRED")
     }
 
-    func testUnsubscribeClearsAssociatedUnreadAlertsAndSupportsPrdModelsAndDateFormatting() async throws {
-        // Artist 4 (Echo Pulse) has unread notification 102 and read notification 106
+    func testUnsubscribeHidesAllArtistAlertsAndRemovesAllArtistGroupMemberships() async throws {
+        // Echo Pulse (artist 4) has unread 102, read 106, and global 111
         let beforeAlerts = try await ApiClient.shared.getNotifications()
         XCTAssertTrue(beforeAlerts.contains(where: { $0.notificationId == 102 && !$0.readStatus }))
         XCTAssertEqual(beforeAlerts.first(where: { $0.notificationId == 102 })?.artistName, "Echo Pulse")
 
         _ = try await ApiClient.shared.unsubscribe(artistId: 4)
-        let afterAlerts = try await ApiClient.shared.getNotifications()
-        XCTAssertFalse(afterAlerts.contains(where: { $0.notificationId == 102 }))
-        XCTAssertTrue(afterAlerts.contains(where: { $0.notificationId == 106 }))
+        let afterEchoUnsub = try await ApiClient.shared.getNotifications()
+        XCTAssertFalse(afterEchoUnsub.contains(where: { $0.artistId == 4 }))
+
+        // Unsubscribing from DJ Nova (artist 2) must remove Alex Fan from all DJ Nova groups and hide all DJ Nova alerts
+        let vipBefore = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertTrue(vipBefore.members.contains(where: { $0.fanId == 1 }))
+
+        _ = try await ApiClient.shared.unsubscribe(artistId: 2)
+        let vipAfter = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertFalse(vipAfter.members.contains(where: { $0.fanId == 1 }))
+        XCTAssertEqual(vipAfter.uses, vipBefore.uses - 1)
+
+        let afterNovaUnsub = try await ApiClient.shared.getNotifications()
+        XCTAssertFalse(afterNovaUnsub.contains(where: { $0.artistId == 2 }))
 
         // Verify flexible Codable decoding for PRD schema aliases (id, isRead, actionUrl, esp32DeviceName)
-        let prdNotifJson = Data(#"{"id":77,"artistName":"DJ Nova","artistAvatarUrl":"https://example.com/a.png","title":"Drop","message":"Out now","actionUrl":"https://example.com/drop","createdAt":"2026-12-08T20:15:00Z","isRead":false}"#.utf8)
+        let prdNotifJson = Data(#"{"id":77,"artistName":"DJ Nova","artistAvatarUrl":"https://example.com/a.png","groupName":"VIP Backstage","inviteCode":"VIP-BACKSTAGE","title":"Drop","message":"Out now","actionUrl":"https://example.com/drop","createdAt":"2026-12-08T20:15:00Z","isRead":false}"#.utf8)
         let decodedNotif = try JSONDecoder().decode(NotificationItem.self, from: prdNotifJson)
         XCTAssertEqual(decodedNotif.notificationId, 77)
         XCTAssertEqual(decodedNotif.artistName, "DJ Nova")
+        XCTAssertEqual(decodedNotif.groupName, "VIP Backstage")
+        XCTAssertEqual(decodedNotif.inviteCode, "VIP-BACKSTAGE")
         XCTAssertEqual(decodedNotif.linkUrl, "https://example.com/drop")
         XCTAssertFalse(decodedNotif.readStatus)
 
@@ -242,5 +269,127 @@ final class MockBackendTests: XCTestCase {
 
         XCTAssertEqual(BlinkDateFormatter.formatAlertTimestamp("2026-12-08 20:15"), "Dec 08, 2026 20:15")
         XCTAssertEqual(BlinkDateFormatter.formatAlertTimestamp("Just now"), "Just now")
+    }
+
+    func testExpandedMockDatasetSeedsRichGroupsMembersAlertsAndAnalytics() async throws {
+        let codes = try await ApiClient.shared.getInviteCodes()
+        XCTAssertEqual(codes.count, 8)
+        XCTAssertEqual(codes.first(where: { $0.code == "STUDIO-BETA" })?.active, false)
+        let vinylVault = try XCTUnwrap(codes.first(where: { $0.code == "VINYL-VAULT" }))
+        XCTAssertEqual(vinylVault.uses, vinylVault.maxUses)
+
+        let novaDetail = try await ApiClient.shared.getInviteGroupDetail(code: "NOVA-2026")
+        XCTAssertEqual(novaDetail.members.count, 8)
+        XCTAssertEqual(novaDetail.monthlyActivity.count, 8)
+
+        let vipDetail = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertEqual(vipDetail.members.count, 7)
+        XCTAssertTrue(vipDetail.members.contains(where: { $0.lastActiveAt == nil }))
+
+        let subs = try await ApiClient.shared.getSubscriptions()
+        XCTAssertEqual(subs.count, 5)
+
+        let alerts = try await ApiClient.shared.getNotifications()
+        XCTAssertEqual(alerts.count, 12)
+        XCTAssertEqual(alerts.filter { !$0.readStatus }.count, 5)
+        XCTAssertFalse(alerts.contains(where: { $0.inviteCode == "BLINK-EARLY" }))
+
+        let analytics = try await ApiClient.shared.getArtistAnalytics()
+        XCTAssertEqual(analytics.fans.count, 20)
+        XCTAssertEqual(analytics.monthlyActivity.count, 8)
+        XCTAssertEqual(analytics.groupActivity.count, 8)
+
+        let verification = try await ApiClient.shared.getArtistVerificationQueue()
+        XCTAssertEqual(verification.count, 12)
+
+        let platform = try await ApiClient.shared.getAdminAnalytics()
+        XCTAssertEqual(platform.totalApprovedArtists, 5)
+        XCTAssertEqual(platform.globalMonthlyActivity.count, 8)
+    }
+
+    func testInviteGroupDetailStatusToggleAndFullOrPausedCodeRejection() async throws {
+        // Full code VINYL-VAULT rejects new join
+        do {
+            _ = try await ApiClient.shared.joinWithInviteCode("VINYL-VAULT")
+            XCTFail("Expected 400 for full invite group")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 400)
+        }
+
+        // Pre-paused STUDIO-BETA rejects join until reactivated
+        do {
+            _ = try await ApiClient.shared.joinWithInviteCode("STUDIO-BETA")
+            XCTFail("Expected 400 for paused invite group")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 400)
+        }
+
+        let activated = try await ApiClient.shared.updateInviteCodeStatus(code: "STUDIO-BETA", active: true)
+        XCTAssertTrue(activated.active)
+
+        let joined = try await ApiClient.shared.joinWithInviteCode("STUDIO-BETA")
+        XCTAssertTrue(joined.message.contains("Studio Firmware Beta"))
+
+        let detailAfter = try await ApiClient.shared.getInviteGroupDetail(code: "STUDIO-BETA")
+        XCTAssertTrue(detailAfter.members.contains(where: { $0.fanId == 1 }))
+    }
+
+    func testTargetedBroadcastUpdatesGroupStatsAndUnlocksGroupAlertsOnJoin() async throws {
+        // Group-locked alert 113 (BLINK-EARLY) is hidden initially, then visible after joining BLINK-EARLY
+        let beforeAlerts = try await ApiClient.shared.getNotifications()
+        XCTAssertFalse(beforeAlerts.contains(where: { $0.notificationId == 113 }))
+
+        let targeted = try await ApiClient.shared.broadcastNotification(
+            BroadcastRequest(
+                title: "VIP Soundcheck Doors",
+                message: "Head to Gate B with your Blink node.",
+                ledMode: "BLINK",
+                targetInviteCode: "VIP-BACKSTAGE"
+            )
+        )
+        XCTAssertEqual(targeted.targetInviteCode, "VIP-BACKSTAGE")
+        XCTAssertEqual(targeted.targetGroupName, "VIP Backstage")
+        XCTAssertEqual(targeted.recipientCount, 14)
+
+        let afterTargetedAlerts = try await ApiClient.shared.getNotifications()
+        XCTAssertEqual(afterTargetedAlerts.first?.title, "VIP Soundcheck Doors")
+        XCTAssertEqual(afterTargetedAlerts.first?.inviteCode, "VIP-BACKSTAGE")
+
+        _ = try await ApiClient.shared.joinWithInviteCode("BLINK-EARLY")
+        let unlockedAlerts = try await ApiClient.shared.getNotifications()
+        XCTAssertTrue(unlockedAlerts.contains(where: { $0.notificationId == 113 }))
+
+        // Unknown target invite group returns 404
+        do {
+            _ = try await ApiClient.shared.broadcastNotification(
+                BroadcastRequest(
+                    title: "Bad Group",
+                    message: "Should fail",
+                    ledMode: "BLINK",
+                    targetInviteCode: "NO-SUCH-GROUP"
+                )
+            )
+            XCTFail("Expected 404 for unknown target invite group")
+        } catch let ApiError.httpError(statusCode, _) {
+            XCTAssertEqual(statusCode, 404)
+        }
+    }
+
+    func testAdminPlatformAnalyticsReflectsApprovalAndRevocation() async throws {
+        let initial = try await ApiClient.shared.getAdminAnalytics()
+        XCTAssertEqual(initial.totalApprovedArtists, 5)
+        XCTAssertFalse(initial.approvedArtists.contains(where: { $0.artistId == 5 }))
+
+        _ = try await ApiClient.shared.verifyArtist(artistId: 5, approved: true)
+        let afterApprove = try await ApiClient.shared.getAdminAnalytics()
+        XCTAssertEqual(afterApprove.totalApprovedArtists, 6)
+        let solaris = try XCTUnwrap(afterApprove.approvedArtists.first(where: { $0.artistId == 5 }))
+        XCTAssertEqual(solaris.monthlyActivity.count, 8)
+        XCTAssertEqual(solaris.groupActivity.count, 3)
+
+        _ = try await ApiClient.shared.verifyArtist(artistId: 2, approved: false)
+        let afterRevoke = try await ApiClient.shared.getAdminAnalytics()
+        XCTAssertEqual(afterRevoke.totalApprovedArtists, 5)
+        XCTAssertFalse(afterRevoke.approvedArtists.contains(where: { $0.artistId == 2 }))
     }
 }

@@ -124,6 +124,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
     let artistId: Int
     let artistName: String?
     let artistAvatarUrl: String?
+    let groupName: String?
+    let inviteCode: String?
     let title: String
     let message: String
     let linkUrl: String?
@@ -140,6 +142,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
         case artistId
         case artistName
         case artistAvatarUrl
+        case groupName
+        case inviteCode
         case title
         case message
         case linkUrl
@@ -156,6 +160,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
         artistId: Int,
         artistName: String? = nil,
         artistAvatarUrl: String? = nil,
+        groupName: String? = nil,
+        inviteCode: String? = nil,
         title: String,
         message: String,
         linkUrl: String?,
@@ -168,6 +174,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
         self.artistId = artistId
         self.artistName = artistName
         self.artistAvatarUrl = artistAvatarUrl
+        self.groupName = groupName
+        self.inviteCode = inviteCode
         self.title = title
         self.message = message
         self.linkUrl = linkUrl
@@ -187,6 +195,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
         artistId = try container.decodeIfPresent(Int.self, forKey: .artistId) ?? 0
         artistName = try container.decodeIfPresent(String.self, forKey: .artistName)
         artistAvatarUrl = try container.decodeIfPresent(String.self, forKey: .artistAvatarUrl)
+        groupName = try container.decodeIfPresent(String.self, forKey: .groupName)
+        inviteCode = try container.decodeIfPresent(String.self, forKey: .inviteCode)
         title = try container.decode(String.self, forKey: .title)
         message = try container.decode(String.self, forKey: .message)
         linkUrl = try container.decodeIfPresent(String.self, forKey: .linkUrl)
@@ -205,6 +215,8 @@ struct NotificationItem: Codable, Equatable, Identifiable {
         try container.encode(artistId, forKey: .artistId)
         try container.encodeIfPresent(artistName, forKey: .artistName)
         try container.encodeIfPresent(artistAvatarUrl, forKey: .artistAvatarUrl)
+        try container.encodeIfPresent(groupName, forKey: .groupName)
+        try container.encodeIfPresent(inviteCode, forKey: .inviteCode)
         try container.encode(title, forKey: .title)
         try container.encode(message, forKey: .message)
         try container.encodeIfPresent(linkUrl, forKey: .linkUrl)
@@ -266,11 +278,62 @@ struct ArtistSummary: Codable, Equatable, Identifiable {
     let bio: String?
     let profilePicture: String?
     let subscribedAt: String
+    let inviteCode: String?
+    let groupName: String?
+    let groupDescription: String?
+    var groupMemberCount: Int
 
     var id: Int { artistId }
+
+    private enum CodingKeys: String, CodingKey {
+        case artistId
+        case stageName
+        case bio
+        case profilePicture
+        case subscribedAt
+        case inviteCode
+        case groupName
+        case groupDescription
+        case groupMemberCount
+    }
+
+    init(
+        artistId: Int,
+        stageName: String,
+        bio: String?,
+        profilePicture: String?,
+        subscribedAt: String,
+        inviteCode: String? = nil,
+        groupName: String? = nil,
+        groupDescription: String? = nil,
+        groupMemberCount: Int = 0
+    ) {
+        self.artistId = artistId
+        self.stageName = stageName
+        self.bio = bio
+        self.profilePicture = profilePicture
+        self.subscribedAt = subscribedAt
+        self.inviteCode = inviteCode
+        self.groupName = groupName
+        self.groupDescription = groupDescription
+        self.groupMemberCount = groupMemberCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        artistId = try container.decode(Int.self, forKey: .artistId)
+        stageName = try container.decode(String.self, forKey: .stageName)
+        bio = try container.decodeIfPresent(String.self, forKey: .bio)
+        profilePicture = try container.decodeIfPresent(String.self, forKey: .profilePicture)
+        subscribedAt = try container.decodeIfPresent(String.self, forKey: .subscribedAt) ?? ""
+        inviteCode = try container.decodeIfPresent(String.self, forKey: .inviteCode)
+        groupName = try container.decodeIfPresent(String.self, forKey: .groupName)
+        groupDescription = try container.decodeIfPresent(String.self, forKey: .groupDescription)
+        groupMemberCount = try container.decodeIfPresent(Int.self, forKey: .groupMemberCount) ?? 0
+    }
 }
 
-// MARK: - Artist Dashboard Models
+// MARK: - Artist Dashboard & Invite Group Models
 
 struct BroadcastRequest: Codable, Equatable {
     let title: String
@@ -278,17 +341,85 @@ struct BroadcastRequest: Codable, Equatable {
     let linkUrl: String?
     let linkLabel: String?
     let ledMode: String
+    let targetInviteCode: String?
+
+    init(
+        title: String,
+        message: String,
+        linkUrl: String? = nil,
+        linkLabel: String? = nil,
+        ledMode: String = "BLINK",
+        targetInviteCode: String? = nil
+    ) {
+        self.title = title
+        self.message = message
+        self.linkUrl = linkUrl
+        self.linkLabel = linkLabel
+        self.ledMode = ledMode
+        self.targetInviteCode = targetInviteCode
+    }
 }
 
 struct BroadcastResponse: Codable, Equatable {
     let broadcastId: Int
     let recipientCount: Int
     let status: String
+    let targetInviteCode: String?
+    let targetGroupName: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case broadcastId
+        case recipientCount
+        case status
+        case targetInviteCode
+        case targetGroupName
+    }
+
+    init(
+        broadcastId: Int,
+        recipientCount: Int,
+        status: String,
+        targetInviteCode: String? = nil,
+        targetGroupName: String? = nil
+    ) {
+        self.broadcastId = broadcastId
+        self.recipientCount = recipientCount
+        self.status = status
+        self.targetInviteCode = targetInviteCode
+        self.targetGroupName = targetGroupName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        broadcastId = try container.decode(Int.self, forKey: .broadcastId)
+        recipientCount = try container.decodeIfPresent(Int.self, forKey: .recipientCount) ?? 0
+        status = try container.decodeIfPresent(String.self, forKey: .status) ?? "SENT"
+        targetInviteCode = try container.decodeIfPresent(String.self, forKey: .targetInviteCode)
+        targetGroupName = try container.decodeIfPresent(String.self, forKey: .targetGroupName)
+    }
 }
 
 struct CreateInviteCodeRequest: Codable, Equatable {
     let maxUses: Int
     let expiresInDays: Int
+    let groupName: String?
+    let description: String?
+
+    init(
+        maxUses: Int = 50,
+        expiresInDays: Int = 7,
+        groupName: String? = nil,
+        description: String? = nil
+    ) {
+        self.maxUses = maxUses
+        self.expiresInDays = expiresInDays
+        self.groupName = groupName
+        self.description = description
+    }
+}
+
+struct UpdateInviteCodeStatusRequest: Codable, Equatable {
+    let active: Bool
 }
 
 struct InviteCodeResponse: Codable, Equatable, Identifiable {
@@ -297,8 +428,241 @@ struct InviteCodeResponse: Codable, Equatable, Identifiable {
     let maxUses: Int
     let expiresAt: String
     var active: Bool
+    let groupName: String?
+    let description: String?
+    var activeEsp32Count: Int
+    var broadcastsSent: Int
 
     var id: String { code }
+
+    private enum CodingKeys: String, CodingKey {
+        case code
+        case uses
+        case maxUses
+        case expiresAt
+        case active
+        case groupName
+        case description
+        case activeEsp32Count
+        case broadcastsSent
+    }
+
+    init(
+        code: String,
+        uses: Int,
+        maxUses: Int,
+        expiresAt: String,
+        active: Bool,
+        groupName: String? = nil,
+        description: String? = nil,
+        activeEsp32Count: Int = 0,
+        broadcastsSent: Int = 0
+    ) {
+        self.code = code
+        self.uses = uses
+        self.maxUses = maxUses
+        self.expiresAt = expiresAt
+        self.active = active
+        self.groupName = groupName
+        self.description = description
+        self.activeEsp32Count = activeEsp32Count
+        self.broadcastsSent = broadcastsSent
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(String.self, forKey: .code)
+        uses = try container.decodeIfPresent(Int.self, forKey: .uses) ?? 0
+        maxUses = try container.decodeIfPresent(Int.self, forKey: .maxUses) ?? 0
+        expiresAt = try container.decodeIfPresent(String.self, forKey: .expiresAt) ?? ""
+        active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? true
+        groupName = try container.decodeIfPresent(String.self, forKey: .groupName)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        activeEsp32Count = try container.decodeIfPresent(Int.self, forKey: .activeEsp32Count) ?? 0
+        broadcastsSent = try container.decodeIfPresent(Int.self, forKey: .broadcastsSent) ?? 0
+    }
+}
+
+struct MonthlyActivityPoint: Codable, Equatable, Identifiable {
+    let month: String
+    var broadcasts: Int
+    var opens: Int
+    var newFans: Int
+
+    var id: String { month }
+
+    private enum CodingKeys: String, CodingKey {
+        case month
+        case broadcasts
+        case opens
+        case newFans
+    }
+
+    init(month: String, broadcasts: Int, opens: Int, newFans: Int = 0) {
+        self.month = month
+        self.broadcasts = broadcasts
+        self.opens = opens
+        self.newFans = newFans
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        month = try container.decodeIfPresent(String.self, forKey: .month) ?? ""
+        broadcasts = try container.decodeIfPresent(Int.self, forKey: .broadcasts) ?? 0
+        opens = try container.decodeIfPresent(Int.self, forKey: .opens) ?? 0
+        newFans = try container.decodeIfPresent(Int.self, forKey: .newFans) ?? 0
+    }
+}
+
+struct InviteGroupActivity: Codable, Equatable, Identifiable {
+    let code: String
+    let groupName: String
+    let memberCount: Int
+    let activeEsp32Count: Int
+    let broadcastsSent: Int
+    let openRatePercent: Int
+
+    var id: String { code }
+}
+
+struct InviteGroupMember: Codable, Equatable, Identifiable {
+    let fanId: Int
+    let displayName: String
+    let email: String
+    let hasEsp32Connected: Bool
+    let esp32Name: String?
+    let esp32MacAddress: String?
+    let joinedAt: String
+    var alertsOpened: Int
+    var alertsReceived: Int
+    let lastActiveAt: String?
+
+    var id: Int { fanId }
+
+    private enum CodingKeys: String, CodingKey {
+        case fanId
+        case displayName
+        case email
+        case hasEsp32Connected
+        case esp32Name
+        case esp32MacAddress
+        case joinedAt
+        case alertsOpened
+        case alertsReceived
+        case lastActiveAt
+    }
+
+    init(
+        fanId: Int,
+        displayName: String,
+        email: String,
+        hasEsp32Connected: Bool,
+        esp32Name: String? = nil,
+        esp32MacAddress: String? = nil,
+        joinedAt: String,
+        alertsOpened: Int = 0,
+        alertsReceived: Int = 0,
+        lastActiveAt: String? = nil
+    ) {
+        self.fanId = fanId
+        self.displayName = displayName
+        self.email = email
+        self.hasEsp32Connected = hasEsp32Connected
+        self.esp32Name = esp32Name
+        self.esp32MacAddress = esp32MacAddress
+        self.joinedAt = joinedAt
+        self.alertsOpened = alertsOpened
+        self.alertsReceived = alertsReceived
+        self.lastActiveAt = lastActiveAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fanId = try container.decode(Int.self, forKey: .fanId)
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+        email = try container.decodeIfPresent(String.self, forKey: .email) ?? ""
+        hasEsp32Connected = try container.decodeIfPresent(Bool.self, forKey: .hasEsp32Connected) ?? false
+        esp32Name = try container.decodeIfPresent(String.self, forKey: .esp32Name)
+        esp32MacAddress = try container.decodeIfPresent(String.self, forKey: .esp32MacAddress)
+        joinedAt = try container.decodeIfPresent(String.self, forKey: .joinedAt) ?? ""
+        alertsOpened = try container.decodeIfPresent(Int.self, forKey: .alertsOpened) ?? 0
+        alertsReceived = try container.decodeIfPresent(Int.self, forKey: .alertsReceived) ?? 0
+        lastActiveAt = try container.decodeIfPresent(String.self, forKey: .lastActiveAt)
+    }
+}
+
+struct InviteGroupDetailResponse: Codable, Equatable {
+    let code: String
+    let groupName: String
+    let description: String
+    let uses: Int
+    let maxUses: Int
+    let expiresAt: String
+    var active: Bool
+    let activeEsp32Count: Int
+    let broadcastsSent: Int
+    let averageOpenRatePercent: Int
+    let members: [InviteGroupMember]
+    let monthlyActivity: [MonthlyActivityPoint]
+
+    private enum CodingKeys: String, CodingKey {
+        case code
+        case groupName
+        case description
+        case uses
+        case maxUses
+        case expiresAt
+        case active
+        case activeEsp32Count
+        case broadcastsSent
+        case averageOpenRatePercent
+        case members
+        case monthlyActivity
+    }
+
+    init(
+        code: String,
+        groupName: String,
+        description: String,
+        uses: Int,
+        maxUses: Int,
+        expiresAt: String,
+        active: Bool,
+        activeEsp32Count: Int,
+        broadcastsSent: Int,
+        averageOpenRatePercent: Int,
+        members: [InviteGroupMember] = [],
+        monthlyActivity: [MonthlyActivityPoint] = []
+    ) {
+        self.code = code
+        self.groupName = groupName
+        self.description = description
+        self.uses = uses
+        self.maxUses = maxUses
+        self.expiresAt = expiresAt
+        self.active = active
+        self.activeEsp32Count = activeEsp32Count
+        self.broadcastsSent = broadcastsSent
+        self.averageOpenRatePercent = averageOpenRatePercent
+        self.members = members
+        self.monthlyActivity = monthlyActivity
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(String.self, forKey: .code)
+        groupName = try container.decodeIfPresent(String.self, forKey: .groupName) ?? code
+        description = try container.decodeIfPresent(String.self, forKey: .description) ?? ""
+        uses = try container.decodeIfPresent(Int.self, forKey: .uses) ?? 0
+        maxUses = try container.decodeIfPresent(Int.self, forKey: .maxUses) ?? 0
+        expiresAt = try container.decodeIfPresent(String.self, forKey: .expiresAt) ?? ""
+        active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? true
+        activeEsp32Count = try container.decodeIfPresent(Int.self, forKey: .activeEsp32Count) ?? 0
+        broadcastsSent = try container.decodeIfPresent(Int.self, forKey: .broadcastsSent) ?? 0
+        averageOpenRatePercent = try container.decodeIfPresent(Int.self, forKey: .averageOpenRatePercent) ?? 0
+        members = try container.decodeIfPresent([InviteGroupMember].self, forKey: .members) ?? []
+        monthlyActivity = try container.decodeIfPresent([MonthlyActivityPoint].self, forKey: .monthlyActivity) ?? []
+    }
 }
 
 struct FanRosterEntry: Codable, Equatable, Identifiable {
@@ -306,8 +670,45 @@ struct FanRosterEntry: Codable, Equatable, Identifiable {
     let displayName: String
     let hasEsp32Connected: Bool
     let joinedAt: String
+    let groupName: String?
+    let inviteCode: String?
 
     var id: Int { fanId }
+
+    private enum CodingKeys: String, CodingKey {
+        case fanId
+        case displayName
+        case hasEsp32Connected
+        case joinedAt
+        case groupName
+        case inviteCode
+    }
+
+    init(
+        fanId: Int,
+        displayName: String,
+        hasEsp32Connected: Bool,
+        joinedAt: String,
+        groupName: String? = nil,
+        inviteCode: String? = nil
+    ) {
+        self.fanId = fanId
+        self.displayName = displayName
+        self.hasEsp32Connected = hasEsp32Connected
+        self.joinedAt = joinedAt
+        self.groupName = groupName
+        self.inviteCode = inviteCode
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fanId = try container.decode(Int.self, forKey: .fanId)
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+        hasEsp32Connected = try container.decodeIfPresent(Bool.self, forKey: .hasEsp32Connected) ?? false
+        joinedAt = try container.decodeIfPresent(String.self, forKey: .joinedAt) ?? ""
+        groupName = try container.decodeIfPresent(String.self, forKey: .groupName)
+        inviteCode = try container.decodeIfPresent(String.self, forKey: .inviteCode)
+    }
 }
 
 struct ArtistAnalyticsResponse: Codable, Equatable {
@@ -316,6 +717,47 @@ struct ArtistAnalyticsResponse: Codable, Equatable {
     let broadcastsSent: Int
     let averageOpenRatePercent: Int
     let fans: [FanRosterEntry]
+    let monthlyActivity: [MonthlyActivityPoint]
+    let groupActivity: [InviteGroupActivity]
+
+    private enum CodingKeys: String, CodingKey {
+        case totalSubscribers
+        case activeEsp32Devices
+        case broadcastsSent
+        case averageOpenRatePercent
+        case fans
+        case monthlyActivity
+        case groupActivity
+    }
+
+    init(
+        totalSubscribers: Int,
+        activeEsp32Devices: Int,
+        broadcastsSent: Int,
+        averageOpenRatePercent: Int,
+        fans: [FanRosterEntry] = [],
+        monthlyActivity: [MonthlyActivityPoint] = [],
+        groupActivity: [InviteGroupActivity] = []
+    ) {
+        self.totalSubscribers = totalSubscribers
+        self.activeEsp32Devices = activeEsp32Devices
+        self.broadcastsSent = broadcastsSent
+        self.averageOpenRatePercent = averageOpenRatePercent
+        self.fans = fans
+        self.monthlyActivity = monthlyActivity
+        self.groupActivity = groupActivity
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totalSubscribers = try container.decodeIfPresent(Int.self, forKey: .totalSubscribers) ?? 0
+        activeEsp32Devices = try container.decodeIfPresent(Int.self, forKey: .activeEsp32Devices) ?? 0
+        broadcastsSent = try container.decodeIfPresent(Int.self, forKey: .broadcastsSent) ?? 0
+        averageOpenRatePercent = try container.decodeIfPresent(Int.self, forKey: .averageOpenRatePercent) ?? 0
+        fans = try container.decodeIfPresent([FanRosterEntry].self, forKey: .fans) ?? []
+        monthlyActivity = try container.decodeIfPresent([MonthlyActivityPoint].self, forKey: .monthlyActivity) ?? []
+        groupActivity = try container.decodeIfPresent([InviteGroupActivity].self, forKey: .groupActivity) ?? []
+    }
 }
 
 // MARK: - Admin Dashboard Models
@@ -357,6 +799,121 @@ struct BleTelemetryEvent: Codable, Equatable, Identifiable {
     var id: String { "\(macAddress)-\(eventType)-\(timestamp)" }
 }
 
+struct AdminArtistAnalyticsItem: Codable, Equatable, Identifiable {
+    let artistId: Int
+    let stageName: String
+    let email: String
+    let totalSubscribers: Int
+    let activeEsp32Devices: Int
+    let broadcastsSent: Int
+    let averageOpenRatePercent: Int
+    let inviteGroupCount: Int
+    let monthlyActivity: [MonthlyActivityPoint]
+    let groupActivity: [InviteGroupActivity]
+
+    var id: Int { artistId }
+
+    private enum CodingKeys: String, CodingKey {
+        case artistId
+        case stageName
+        case email
+        case totalSubscribers
+        case activeEsp32Devices
+        case broadcastsSent
+        case averageOpenRatePercent
+        case inviteGroupCount
+        case monthlyActivity
+        case groupActivity
+    }
+
+    init(
+        artistId: Int,
+        stageName: String,
+        email: String,
+        totalSubscribers: Int,
+        activeEsp32Devices: Int,
+        broadcastsSent: Int,
+        averageOpenRatePercent: Int,
+        inviteGroupCount: Int,
+        monthlyActivity: [MonthlyActivityPoint] = [],
+        groupActivity: [InviteGroupActivity] = []
+    ) {
+        self.artistId = artistId
+        self.stageName = stageName
+        self.email = email
+        self.totalSubscribers = totalSubscribers
+        self.activeEsp32Devices = activeEsp32Devices
+        self.broadcastsSent = broadcastsSent
+        self.averageOpenRatePercent = averageOpenRatePercent
+        self.inviteGroupCount = inviteGroupCount
+        self.monthlyActivity = monthlyActivity
+        self.groupActivity = groupActivity
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        artistId = try container.decode(Int.self, forKey: .artistId)
+        stageName = try container.decodeIfPresent(String.self, forKey: .stageName) ?? ""
+        email = try container.decodeIfPresent(String.self, forKey: .email) ?? ""
+        totalSubscribers = try container.decodeIfPresent(Int.self, forKey: .totalSubscribers) ?? 0
+        activeEsp32Devices = try container.decodeIfPresent(Int.self, forKey: .activeEsp32Devices) ?? 0
+        broadcastsSent = try container.decodeIfPresent(Int.self, forKey: .broadcastsSent) ?? 0
+        averageOpenRatePercent = try container.decodeIfPresent(Int.self, forKey: .averageOpenRatePercent) ?? 0
+        inviteGroupCount = try container.decodeIfPresent(Int.self, forKey: .inviteGroupCount) ?? 0
+        monthlyActivity = try container.decodeIfPresent([MonthlyActivityPoint].self, forKey: .monthlyActivity) ?? []
+        groupActivity = try container.decodeIfPresent([InviteGroupActivity].self, forKey: .groupActivity) ?? []
+    }
+}
+
+struct AdminPlatformAnalytics: Codable, Equatable {
+    let totalApprovedArtists: Int
+    let totalFans: Int
+    let totalBroadcasts: Int
+    let totalActiveEsp32s: Int
+    let globalOpenRatePercent: Int
+    let globalMonthlyActivity: [MonthlyActivityPoint]
+    let approvedArtists: [AdminArtistAnalyticsItem]
+
+    private enum CodingKeys: String, CodingKey {
+        case totalApprovedArtists
+        case totalFans
+        case totalBroadcasts
+        case totalActiveEsp32s
+        case globalOpenRatePercent
+        case globalMonthlyActivity
+        case approvedArtists
+    }
+
+    init(
+        totalApprovedArtists: Int,
+        totalFans: Int,
+        totalBroadcasts: Int,
+        totalActiveEsp32s: Int,
+        globalOpenRatePercent: Int,
+        globalMonthlyActivity: [MonthlyActivityPoint] = [],
+        approvedArtists: [AdminArtistAnalyticsItem] = []
+    ) {
+        self.totalApprovedArtists = totalApprovedArtists
+        self.totalFans = totalFans
+        self.totalBroadcasts = totalBroadcasts
+        self.totalActiveEsp32s = totalActiveEsp32s
+        self.globalOpenRatePercent = globalOpenRatePercent
+        self.globalMonthlyActivity = globalMonthlyActivity
+        self.approvedArtists = approvedArtists
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totalApprovedArtists = try container.decodeIfPresent(Int.self, forKey: .totalApprovedArtists) ?? 0
+        totalFans = try container.decodeIfPresent(Int.self, forKey: .totalFans) ?? 0
+        totalBroadcasts = try container.decodeIfPresent(Int.self, forKey: .totalBroadcasts) ?? 0
+        totalActiveEsp32s = try container.decodeIfPresent(Int.self, forKey: .totalActiveEsp32s) ?? 0
+        globalOpenRatePercent = try container.decodeIfPresent(Int.self, forKey: .globalOpenRatePercent) ?? 0
+        globalMonthlyActivity = try container.decodeIfPresent([MonthlyActivityPoint].self, forKey: .globalMonthlyActivity) ?? []
+        approvedArtists = try container.decodeIfPresent([AdminArtistAnalyticsItem].self, forKey: .approvedArtists) ?? []
+    }
+}
+
 struct BleTelemetrySummary: Codable, Equatable {
     let activeNodes: Int
     let disconnectsLast24h: Int
@@ -364,4 +921,44 @@ struct BleTelemetrySummary: Codable, Equatable {
     let solidOnNodes: Int
     let blinkingNodes: Int
     let recentEvents: [BleTelemetryEvent]
+    let platformAnalytics: AdminPlatformAnalytics?
+
+    private enum CodingKeys: String, CodingKey {
+        case activeNodes
+        case disconnectsLast24h
+        case writeRetriesLast24h
+        case solidOnNodes
+        case blinkingNodes
+        case recentEvents
+        case platformAnalytics
+    }
+
+    init(
+        activeNodes: Int,
+        disconnectsLast24h: Int,
+        writeRetriesLast24h: Int,
+        solidOnNodes: Int,
+        blinkingNodes: Int,
+        recentEvents: [BleTelemetryEvent] = [],
+        platformAnalytics: AdminPlatformAnalytics? = nil
+    ) {
+        self.activeNodes = activeNodes
+        self.disconnectsLast24h = disconnectsLast24h
+        self.writeRetriesLast24h = writeRetriesLast24h
+        self.solidOnNodes = solidOnNodes
+        self.blinkingNodes = blinkingNodes
+        self.recentEvents = recentEvents
+        self.platformAnalytics = platformAnalytics
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        activeNodes = try container.decodeIfPresent(Int.self, forKey: .activeNodes) ?? 0
+        disconnectsLast24h = try container.decodeIfPresent(Int.self, forKey: .disconnectsLast24h) ?? 0
+        writeRetriesLast24h = try container.decodeIfPresent(Int.self, forKey: .writeRetriesLast24h) ?? 0
+        solidOnNodes = try container.decodeIfPresent(Int.self, forKey: .solidOnNodes) ?? 0
+        blinkingNodes = try container.decodeIfPresent(Int.self, forKey: .blinkingNodes) ?? 0
+        recentEvents = try container.decodeIfPresent([BleTelemetryEvent].self, forKey: .recentEvents) ?? []
+        platformAnalytics = try container.decodeIfPresent(AdminPlatformAnalytics.self, forKey: .platformAnalytics)
+    }
 }

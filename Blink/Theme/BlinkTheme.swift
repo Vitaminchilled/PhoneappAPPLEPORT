@@ -5,17 +5,17 @@ import UIKit
 
 enum BlinkColors {
     // Balanced Light Orange & Light Grey Brand Palette (1:1 parity with Android Blink)
-    static let brandPrimary = Color(hex: 0xE68443)
-    static let brandPrimaryDark = Color(hex: 0xB85E25)
+    static let brandPrimary = Color(hex: 0xB85A1F)
+    static let brandPrimaryDark = Color(hex: 0x9A4714)
     static let brandPrimaryDeep = Color(hex: 0x545B66)
-    static let brandPrimaryMid = Color(hex: 0xEE9658)
+    static let brandPrimaryMid = Color(hex: 0xD47438)
     static let brandPrimaryLight = Color(hex: 0xF6B685)
     static let brandPrimaryContainer = Color(hex: 0xFCE9DA)
 
     static let brandAccent = Color(hex: 0xF5A66D)
-    static let brandAccentDark = Color(hex: 0x7A828E)
+    static let brandAccentDark = Color(hex: 0x5A626E)
     static let brandAccentContainer = Color(hex: 0xECEFF3)
-    static let brandPulse = Color(hex: 0xEA7D35)
+    static let brandPulse = Color(hex: 0xD86B27)
 
     // Light Grey Surfaces & Balanced Slate Neutrals
     static let surfaceBg = Color(hex: 0xEFF1F4)
@@ -24,7 +24,7 @@ enum BlinkColors {
     static let inputBg = Color(hex: 0xF5F6F8)
     static let textPrimary = Color(hex: 0x2B2F38)
     static let textSecondary = Color(hex: 0x69707D)
-    static let textOnBrandMuted = Color(hex: 0xFFF3E8)
+    static let textOnBrandMuted = Color(hex: 0xFFF8F2)
 
     static let errorRed = Color(hex: 0xD14338)
     static let errorContainer = Color(hex: 0xFDEEEC)
@@ -33,7 +33,7 @@ enum BlinkColors {
 
     static var headerGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0xD47438), Color(hex: 0xEA9054), Color(hex: 0xF4AF7B)],
+            colors: [Color(hex: 0x9B4714), Color(hex: 0xAD511A), Color(hex: 0xB5581E)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -41,7 +41,7 @@ enum BlinkColors {
 
     static var heroBannerGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0xD37338), Color(hex: 0xE88E51), Color(hex: 0xF4B07C)],
+            colors: [Color(hex: 0x9B4714), Color(hex: 0xAD511A), Color(hex: 0xB5581E)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )

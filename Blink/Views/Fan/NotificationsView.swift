@@ -56,21 +56,16 @@ struct NotificationsView: View {
     }
 
     private func alertCard(_ alert: NotificationItem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                if !alert.readStatus {
-                    Circle()
-                        .fill(BlinkColors.brandAccent)
-                        .frame(width: 10, height: 10)
-                        .shadow(color: BlinkColors.brandAccent.opacity(0.6), radius: 4)
-                }
-                Text(alert.title)
-                    .font(.headline)
-                    .foregroundStyle(BlinkColors.textPrimary)
-                Spacer()
-            }
+        let artist = alert.artistName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let group = alert.groupName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let code = alert.inviteCode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanArtist = (artist?.isEmpty == false) ? artist : nil
+        let cleanGroup = (group?.isEmpty == false) ? group : nil
+        let cleanCode = (code?.isEmpty == false) ? code : nil
+        let isGroupTargeted = cleanGroup != nil || cleanCode != nil
 
-            if let artistName = alert.artistName, !artistName.isEmpty {
+        return VStack(alignment: .leading, spacing: 8) {
+            if cleanArtist != nil || isGroupTargeted {
                 HStack(spacing: 6) {
                     if let avatarUrl = validWebURL(from: alert.artistAvatarUrl) {
                         AsyncImage(url: avatarUrl) { image in
@@ -83,10 +78,29 @@ struct NotificationsView: View {
                         .frame(width: 18, height: 18)
                         .clipShape(Circle())
                     }
-                    Text(artistName)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BlinkColors.brandPrimary)
+
+                    Text(sourceBadgeText(artist: cleanArtist, group: cleanGroup, code: cleanCode))
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(isGroupTargeted ? BlinkColors.brandPrimaryDark : BlinkColors.textSecondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(isGroupTargeted ? BlinkColors.brandPrimaryContainer : BlinkColors.brandAccentContainer)
+                        .clipShape(Capsule())
+                        .lineLimit(1)
                 }
+            }
+
+            HStack(spacing: 8) {
+                if !alert.readStatus {
+                    Circle()
+                        .fill(BlinkColors.brandAccent)
+                        .frame(width: 10, height: 10)
+                        .shadow(color: BlinkColors.brandAccent.opacity(0.6), radius: 4)
+                }
+                Text(alert.title)
+                    .font(.headline)
+                    .foregroundStyle(BlinkColors.textPrimary)
+                Spacer()
             }
 
             Text(alert.message)
@@ -117,6 +131,27 @@ struct NotificationsView: View {
                 Task { await markRead(alert) }
             }
         }
+    }
+
+    private func sourceBadgeText(artist: String?, group: String?, code: String?) -> String {
+        if group != nil || code != nil {
+            let groupText: String
+            switch (group, code) {
+            case let (g?, c?):
+                groupText = "\(g) (\(c))"
+            case let (g?, nil):
+                groupText = g
+            case let (nil, c?):
+                groupText = c
+            case (nil, nil):
+                groupText = ""
+            }
+            if let artist {
+                return "\(artist) • \(groupText)"
+            }
+            return groupText
+        }
+        return "\(artist ?? "Artist") • Global Broadcast"
     }
 
     private func validWebURL(from raw: String?) -> URL? {

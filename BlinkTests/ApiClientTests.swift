@@ -195,4 +195,54 @@ final class ApiClientTests: XCTestCase {
             "/prod/admin/moderation/5/action"
         ])
     }
+
+    func testInviteGroupAndAdminAnalyticsEndpointsRouteProperlyAndHandleOmittedArrays() async throws {
+        let client = ApiClient(tokenManager: isolatedTokenManager, protocolClasses: [StubRecordingURLProtocol.self])
+        client.setBaseUrlForTesting("https://live.example.amazonaws.com/prod")
+        isolatedTokenManager.saveSession(token: "my-jwt-token", userId: 2, role: "ARTIST")
+
+        // Omitted/null JSON arrays decode safely to [] instead of throwing decoding errors
+        StubRecordingURLProtocol.enqueue(
+            statusCode: 200,
+            body: #"{"code":"VIP-BACKSTAGE","groupName":"VIP Backstage","description":"Passes","uses":14,"maxUses":20,"expiresAt":"2026-12-20","active":true,"activeEsp32Count":12,"broadcastsSent":11,"averageOpenRatePercent":90,"members":null}"#
+        )
+        let detail = try await client.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertEqual(detail.code, "VIP-BACKSTAGE")
+        XCTAssertTrue(detail.members.isEmpty)
+        XCTAssertTrue(detail.monthlyActivity.isEmpty)
+
+        StubRecordingURLProtocol.enqueue(
+            statusCode: 200,
+            body: #"{"code":"VIP-BACKSTAGE","uses":14,"maxUses":20,"expiresAt":"2026-12-20","active":false}"#
+        )
+        let toggled = try await client.updateInviteCodeStatus(code: "VIP-BACKSTAGE", active: false)
+        XCTAssertFalse(toggled.active)
+
+        StubRecordingURLProtocol.enqueue(
+            statusCode: 200,
+            body: #"{"totalSubscribers":50,"activeEsp32Devices":30,"broadcastsSent":4,"averageOpenRatePercent":80,"fans":null}"#
+        )
+        let artistAnalytics = try await client.getArtistAnalytics()
+        XCTAssertTrue(artistAnalytics.fans.isEmpty)
+        XCTAssertTrue(artistAnalytics.monthlyActivity.isEmpty)
+        XCTAssertTrue(artistAnalytics.groupActivity.isEmpty)
+
+        StubRecordingURLProtocol.enqueue(
+            statusCode: 200,
+            body: #"{"totalApprovedArtists":1,"totalFans":50,"totalBroadcasts":4,"totalActiveEsp32s":30,"globalOpenRatePercent":80,"globalMonthlyActivity":null,"approvedArtists":[{"artistId":2,"stageName":"DJ Nova","email":"artist@mock.com","totalSubscribers":50,"activeEsp32Devices":30,"broadcastsSent":4,"averageOpenRatePercent":80,"inviteGroupCount":1,"monthlyActivity":null}]}"#
+        )
+        let adminAnalytics = try await client.getAdminAnalytics()
+        XCTAssertTrue(adminAnalytics.globalMonthlyActivity.isEmpty)
+        XCTAssertEqual(adminAnalytics.approvedArtists.count, 1)
+        XCTAssertTrue(adminAnalytics.approvedArtists[0].monthlyActivity.isEmpty)
+        XCTAssertTrue(adminAnalytics.approvedArtists[0].groupActivity.isEmpty)
+
+        let requests = StubRecordingURLProtocol.requests()
+        XCTAssertEqual(requests.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }, [
+            "GET /prod/artist/invite-codes/VIP-BACKSTAGE",
+            "PATCH /prod/artist/invite-codes/VIP-BACKSTAGE",
+            "GET /prod/artist/analytics",
+            "GET /prod/admin/analytics"
+        ])
+    }
 }

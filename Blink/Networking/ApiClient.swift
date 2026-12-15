@@ -230,16 +230,40 @@ final class ApiClient {
         try await send(method: "POST", path: "artist/notifications/broadcast", body: request)
     }
 
-    func createInviteCode(maxUses: Int = 50, expiresInDays: Int = 7) async throws -> InviteCodeResponse {
+    func createInviteCode(
+        maxUses: Int = 50,
+        expiresInDays: Int = 7,
+        groupName: String? = nil,
+        description: String? = nil
+    ) async throws -> InviteCodeResponse {
         try await send(
             method: "POST",
             path: "artist/invite-codes",
-            body: CreateInviteCodeRequest(maxUses: maxUses, expiresInDays: expiresInDays)
+            body: CreateInviteCodeRequest(
+                maxUses: maxUses,
+                expiresInDays: expiresInDays,
+                groupName: groupName,
+                description: description
+            )
         )
     }
 
     func getInviteCodes() async throws -> [InviteCodeResponse] {
         try await send(method: "GET", path: "artist/invite-codes")
+    }
+
+    func getInviteGroupDetail(code: String) async throws -> InviteGroupDetailResponse {
+        let encoded = code.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? code
+        return try await send(method: "GET", path: "artist/invite-codes/\(encoded)")
+    }
+
+    func updateInviteCodeStatus(code: String, active: Bool) async throws -> InviteCodeResponse {
+        let encoded = code.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? code
+        return try await send(
+            method: "PATCH",
+            path: "artist/invite-codes/\(encoded)",
+            body: UpdateInviteCodeStatusRequest(active: active)
+        )
     }
 
     func getArtistAnalytics() async throws -> ArtistAnalyticsResponse {
@@ -276,6 +300,10 @@ final class ApiClient {
 
     func getBleTelemetry() async throws -> BleTelemetrySummary {
         try await send(method: "GET", path: "admin/telemetry/ble")
+    }
+
+    func getAdminAnalytics() async throws -> AdminPlatformAnalytics {
+        try await send(method: "GET", path: "admin/analytics")
     }
 
     // MARK: - Generic HTTP Request Executor
