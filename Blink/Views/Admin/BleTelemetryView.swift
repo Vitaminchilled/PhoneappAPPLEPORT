@@ -5,6 +5,7 @@ struct BleTelemetryView: View {
     @State private var platformAnalytics: AdminPlatformAnalytics?
     @State private var selectedArtistId: Int? = nil
     @State private var isLoading = false
+    @State private var loadGeneration = 0
     @State private var errorMessage: String?
 
     var body: some View {
@@ -297,11 +298,18 @@ struct BleTelemetryView: View {
     }
 
     private func loadTelemetry() async {
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+            }
+        }
         do {
             let loaded = try await ApiClient.shared.getBleTelemetry()
+            guard generation == loadGeneration else { return }
             summary = loaded
 
             var resolvedAnalytics = loaded.platformAnalytics
@@ -314,6 +322,7 @@ struct BleTelemetryView: View {
                     // Keep telemetry visible even if standalone admin analytics fails
                 }
             }
+            guard generation == loadGeneration else { return }
             platformAnalytics = resolvedAnalytics
 
             if let currentSelectedId = selectedArtistId {
@@ -325,6 +334,7 @@ struct BleTelemetryView: View {
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration else { return }
             errorMessage = error.localizedDescription
         }
     }

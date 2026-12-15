@@ -6,6 +6,7 @@ struct ArtistAnalyticsView: View {
     @State private var analytics: ArtistAnalyticsResponse?
     @State private var selectedGroupCode: String?
     @State private var isLoading = false
+    @State private var loadGeneration = 0
     @State private var errorMessage: String?
 
     var body: some View {
@@ -38,7 +39,7 @@ struct ArtistAnalyticsView: View {
                             Text("Monthly Activity")
                                 .font(.headline)
                                 .foregroundStyle(BlinkColors.textPrimary)
-                            Text("Broadcast volume & fan alert opens over the last 8 months")
+                            Text("Broadcast volume & fan alert opens by month")
                                 .font(.caption)
                                 .foregroundStyle(BlinkColors.textSecondary)
 
@@ -180,14 +181,23 @@ struct ArtistAnalyticsView: View {
     }
 
     private func loadAnalytics() async {
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+            }
+        }
         do {
-            analytics = try await ApiClient.shared.getArtistAnalytics()
+            let loaded = try await ApiClient.shared.getArtistAnalytics()
+            guard generation == loadGeneration else { return }
+            analytics = loaded
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration else { return }
             errorMessage = error.localizedDescription
         }
     }

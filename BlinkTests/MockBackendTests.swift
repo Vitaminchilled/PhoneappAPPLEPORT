@@ -392,4 +392,55 @@ final class MockBackendTests: XCTestCase {
         XCTAssertEqual(afterRevoke.totalApprovedArtists, 5)
         XCTAssertFalse(afterRevoke.approvedArtists.contains(where: { $0.artistId == 2 }))
     }
+
+    func testEsp32UnpairAndUnsubscribeSyncRosterAndInviteGroupCounts() async throws {
+        let vipBefore = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        let vipEspBefore = vipBefore.activeEsp32Count
+        XCTAssertEqual(vipBefore.members.first(where: { $0.fanId == 1 })?.hasEsp32Connected, true)
+
+        // Forget ESP32 -> syncs fanRoster, member flag, and group activeEsp32Count
+        _ = try await ApiClient.shared.forgetEsp32()
+        let vipAfterUnpair = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertEqual(vipAfterUnpair.activeEsp32Count, vipEspBefore - 1)
+        XCTAssertEqual(vipAfterUnpair.members.first(where: { $0.fanId == 1 })?.hasEsp32Connected, false)
+        let rosterAfterUnpair = try await ApiClient.shared.getArtistAnalytics().fans
+        XCTAssertEqual(rosterAfterUnpair.first(where: { $0.fanId == 1 })?.hasEsp32Connected, false)
+
+        // Unsubscribing while unpaired must not double-decrement activeEsp32Count and must remove Alex Fan from roster
+        _ = try await ApiClient.shared.unsubscribe(artistId: 2)
+        let vipAfterUnsub = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertEqual(vipAfterUnsub.activeEsp32Count, vipEspBefore - 1)
+        let rosterAfterUnsub = try await ApiClient.shared.getArtistAnalytics().fans
+        XCTAssertFalse(rosterAfterUnsub.contains(where: { $0.fanId == 1 }))
+
+        // Re-pair and re-join restores Alex Fan to roster and increments activeEsp32Count
+        _ = try await ApiClient.shared.updateEsp32(macAddress: "22:33:44:55:66:77", bluetoothName: "RePaired_ESP32")
+        _ = try await ApiClient.shared.joinWithInviteCode("VIP-BACKSTAGE")
+        let vipAfterRejoin = try await ApiClient.shared.getInviteGroupDetail(code: "VIP-BACKSTAGE")
+        XCTAssertEqual(vipAfterRejoin.activeEsp32Count, vipEspBefore)
+        XCTAssertEqual(vipAfterRejoin.members.first(where: { $0.fanId == 1 })?.hasEsp32Connected, true)
+        let rosterAfterRejoin = try await ApiClient.shared.getArtistAnalytics().fans
+        XCTAssertTrue(rosterAfterRejoin.contains(where: { $0.fanId == 1 && $0.hasEsp32Connected }))
+    }
+
+    func testNewFanRegistrationSyncsNova2026GroupMembershipAndUses() async throws {
+        let novaBefore = try await ApiClient.shared.getInviteGroupDetail(code: "NOVA-2026")
+        _ = try await ApiClient.shared.register(
+            username: "Casey Beat",
+            email: "casey@example.com",
+            password: "secretPassword",
+            role: "FAN"
+        )
+        let novaAfter = try await ApiClient.shared.getInviteGroupDetail(code: "NOVA-2026")
+        XCTAssertEqual(novaAfter.uses, novaBefore.uses + 1)
+        XCTAssertTrue(novaAfter.members.contains(where: { $0.displayName == "Casey Beat" && $0.email == "casey@example.com" }))
+    }
+
+    func testBleTelemetrySummaryDecodesWhenRecentEventsOmitted() throws {
+        let json = Data(#"{"activeNodes":42,"disconnectsLast24h":1,"writeRetriesLast24h":0,"solidOnNodes":5,"blinkingNodes":8}"#.utf8)
+        let decoded = try JSONDecoder().decode(BleTelemetrySummary.self, from: json)
+        XCTAssertEqual(decoded.activeNodes, 42)
+        XCTAssertTrue(decoded.recentEvents.isEmpty)
+        XCTAssertNil(decoded.platformAnalytics)
+    }
 }

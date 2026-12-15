@@ -529,9 +529,9 @@ struct InviteGroupMember: Codable, Equatable, Identifiable {
     let fanId: Int
     let displayName: String
     let email: String
-    let hasEsp32Connected: Bool
-    let esp32Name: String?
-    let esp32MacAddress: String?
+    var hasEsp32Connected: Bool
+    var esp32Name: String?
+    var esp32MacAddress: String?
     let joinedAt: String
     var alertsOpened: Int
     var alertsReceived: Int
@@ -668,7 +668,7 @@ struct InviteGroupDetailResponse: Codable, Equatable {
 struct FanRosterEntry: Codable, Equatable, Identifiable {
     let fanId: Int
     let displayName: String
-    let hasEsp32Connected: Bool
+    var hasEsp32Connected: Bool
     let joinedAt: String
     let groupName: String?
     let inviteCode: String?

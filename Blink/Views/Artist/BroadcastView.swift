@@ -18,6 +18,8 @@ struct BroadcastView: View {
     @State private var ledMode: LedMode = .blink
     @State private var inviteGroups: [InviteCodeResponse] = []
     @State private var selectedAudience: AudienceSelection = .global
+    @State private var consumedPrefillRequestId: UUID? = nil
+    @State private var groupsLoadWarning: String? = nil
     @State private var isSending = false
     @State private var statusMessage: String?
     @State private var isError = false
@@ -134,7 +136,9 @@ struct BroadcastView: View {
         .background(BlinkDashboardBackdrop())
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: statusMessage)
         .task(id: prefillRequestId) {
-            await loadInviteGroups(targetPrefill: prefillInviteCode)
+            let shouldApplyPrefill = consumedPrefillRequestId != prefillRequestId
+            consumedPrefillRequestId = prefillRequestId
+            await loadInviteGroups(targetPrefill: shouldApplyPrefill ? prefillInviteCode : nil)
         }
     }
 
@@ -145,6 +149,9 @@ struct BroadcastView: View {
         case .unresolved(let code):
             return "Target group \(code) unavailable — select an audience to send"
         case .global:
+            if let groupsLoadWarning {
+                return groupsLoadWarning
+            }
             return "Delivering globally to all subscribers"
         case .group(let code):
             if let group = inviteGroups.first(where: { $0.code.caseInsensitiveCompare(code) == .orderedSame }) {
@@ -159,6 +166,8 @@ struct BroadcastView: View {
         switch selectedAudience {
         case .unresolved:
             return BlinkColors.errorRed
+        case .global:
+            return groupsLoadWarning != nil ? BlinkColors.errorRed : BlinkColors.textSecondary
         case .group:
             return BlinkColors.brandPrimaryDark
         default:
@@ -170,12 +179,14 @@ struct BroadcastView: View {
         let cleanedTarget = targetPrefill?.trimmingCharacters(in: .whitespacesAndNewlines)
         let activePrefill = (cleanedTarget?.isEmpty == false) ? cleanedTarget : nil
         if let activePrefill {
+            groupsLoadWarning = nil
             selectedAudience = .loading(activePrefill)
         }
 
         do {
             let loaded = try await ApiClient.shared.getInviteCodes()
             inviteGroups = loaded
+            groupsLoadWarning = nil
 
             if let activePrefill {
                 if let matched = loaded.first(where: { $0.code.caseInsensitiveCompare(activePrefill) == .orderedSame }) {
@@ -196,6 +207,8 @@ struct BroadcastView: View {
                 selectedAudience = .unresolved(activePrefill)
                 isError = true
                 statusMessage = "Could not load invite group \(activePrefill) — select an audience before sending"
+            } else {
+                groupsLoadWarning = "Could not load invite groups — only Global broadcast is available"
             }
         }
     }

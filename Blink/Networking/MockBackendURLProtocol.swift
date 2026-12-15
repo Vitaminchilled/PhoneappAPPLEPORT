@@ -758,7 +758,9 @@ final class MockBackendStore {
             let wasUnpaired = (fanProfile.esp32MacAddress ?? "").isEmpty
             fanProfile.esp32MacAddress = req.macAddress
             fanProfile.bluetoothName = req.bluetoothName
-            if wasUnpaired { activeNodesCount += 1 }
+            let hasEsp32 = !req.macAddress.isEmpty
+            if wasUnpaired && hasEsp32 { activeNodesCount += 1 }
+            syncFanEsp32State(hasEsp32: hasEsp32, macAddress: req.macAddress, bluetoothName: req.bluetoothName)
             telemetryEvents.insert(BleTelemetryEvent(macAddress: req.macAddress, eventType: "DEVICE_PAIRED", timestamp: "Just now"), at: 0)
             return respond(200, fanProfile)
         }
@@ -769,6 +771,7 @@ final class MockBackendStore {
             }
             fanProfile.esp32MacAddress = nil
             fanProfile.bluetoothName = nil
+            syncFanEsp32State(hasEsp32: false, macAddress: nil, bluetoothName: nil)
             telemetryEvents.insert(BleTelemetryEvent(macAddress: oldMac, eventType: "DEVICE_UNPAIRED", timestamp: "Just now"), at: 0)
             return respond(200, MessageResponse(message: "ESP32 unpaired"))
         }
@@ -811,16 +814,20 @@ final class MockBackendStore {
             for code in artistCodes {
                 let wasJoined = fanJoinedCodes.remove(code) != nil
                 var removedMember = false
+                var removedMemberHadEsp32 = false
                 if var members = inviteGroupMembers[code] {
-                    let countBefore = members.count
-                    members.removeAll { $0.fanId == fanProfile.fanId }
-                    removedMember = members.count < countBefore
-                    inviteGroupMembers[code] = members
+                    if let existingMember = members.first(where: { $0.fanId == fanProfile.fanId }) {
+                        removedMember = true
+                        removedMemberHadEsp32 = existingMember.hasEsp32Connected
+                        members.removeAll { $0.fanId == fanProfile.fanId }
+                        inviteGroupMembers[code] = members
+                    }
                 }
                 if let codeIdx = inviteCodes.firstIndex(where: { $0.code.caseInsensitiveCompare(code) == .orderedSame }),
                    (wasJoined || removedMember) {
                     inviteCodes[codeIdx].uses = max(0, inviteCodes[codeIdx].uses - 1)
-                    if hasEsp32 {
+                    let shouldDecrementEsp = removedMember ? removedMemberHadEsp32 : hasEsp32
+                    if shouldDecrementEsp {
                         inviteCodes[codeIdx].activeEsp32Count = max(0, inviteCodes[codeIdx].activeEsp32Count - 1)
                     }
                 } else if wasJoined, var mapped = inviteCodeToArtist[code] {
@@ -829,6 +836,9 @@ final class MockBackendStore {
                 }
             }
 
+            if artistId == 2 {
+                fanRoster.removeAll { $0.fanId == fanProfile.fanId }
+            }
             subscriptions.removeAll { $0.artistId == artistId }
             return respond(200, MessageResponse(message: "Unsubscribed"))
         }
@@ -1191,6 +1201,26 @@ final class MockBackendStore {
                 ),
                 at: 0
             )
+            var novaMembers = inviteGroupMembers["NOVA-2026"] ?? []
+            novaMembers.insert(
+                InviteGroupMember(
+                    fanId: newAccount.userId,
+                    displayName: newAccount.username,
+                    email: newAccount.email,
+                    hasEsp32Connected: false,
+                    esp32Name: nil,
+                    esp32MacAddress: nil,
+                    joinedAt: "Just now",
+                    alertsOpened: 0,
+                    alertsReceived: 0,
+                    lastActiveAt: "Just now"
+                ),
+                at: 0
+            )
+            inviteGroupMembers["NOVA-2026"] = novaMembers
+            if let novaIdx = inviteCodes.firstIndex(where: { $0.code == "NOVA-2026" }) {
+                inviteCodes[novaIdx].uses += 1
+            }
         }
         let token = "mock_\(role.lowercased())_token_\(newAccount.userId)"
         return respond(200, LoginResponse(token: token, userId: newAccount.userId, role: role))
@@ -1278,6 +1308,19 @@ final class MockBackendStore {
         }
 
         fanJoinedCodes.insert(normalized)
+        if matchedArtist.artistId == 2 && !fanRoster.contains(where: { $0.fanId == fanProfile.fanId }) {
+            fanRoster.insert(
+                FanRosterEntry(
+                    fanId: fanProfile.fanId,
+                    displayName: fanProfile.displayName,
+                    hasEsp32Connected: !(fanProfile.esp32MacAddress ?? "").isEmpty,
+                    joinedAt: "Just now",
+                    groupName: matchedArtist.groupName,
+                    inviteCode: normalized
+                ),
+                at: 0
+            )
+        }
         let enrichedArtist = ArtistSummary(
             artistId: matchedArtist.artistId,
             stageName: matchedArtist.stageName,
@@ -1543,6 +1586,27 @@ final class MockBackendStore {
     }
 
     // MARK: - Helpers
+
+    private func syncFanEsp32State(hasEsp32: Bool, macAddress: String?, bluetoothName: String?) {
+        for idx in fanRoster.indices where fanRoster[idx].fanId == fanProfile.fanId {
+            fanRoster[idx].hasEsp32Connected = hasEsp32
+        }
+        for code in Array(inviteGroupMembers.keys) {
+            guard var members = inviteGroupMembers[code] else { continue }
+            guard let mIdx = members.firstIndex(where: { $0.fanId == fanProfile.fanId }) else { continue }
+            let wasConnected = members[mIdx].hasEsp32Connected
+            members[mIdx].hasEsp32Connected = hasEsp32
+            members[mIdx].esp32Name = hasEsp32 ? bluetoothName : nil
+            members[mIdx].esp32MacAddress = hasEsp32 ? macAddress : nil
+            inviteGroupMembers[code] = members
+
+            if wasConnected != hasEsp32,
+               let codeIdx = inviteCodes.firstIndex(where: { $0.code.caseInsensitiveCompare(code) == .orderedSame }) {
+                let delta = hasEsp32 ? 1 : -1
+                inviteCodes[codeIdx].activeEsp32Count = max(0, inviteCodes[codeIdx].activeEsp32Count + delta)
+            }
+        }
+    }
 
     private func normalizePath(_ rawPath: String) -> String {
         let stripped: String

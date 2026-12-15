@@ -286,7 +286,20 @@ struct InviteGroupDetailView: View {
                 code: current.code,
                 active: !current.active
             )
-            detail?.active = updated.active
+            detail = InviteGroupDetailResponse(
+                code: updated.code,
+                groupName: updated.groupName ?? current.groupName,
+                description: updated.description ?? current.description,
+                uses: updated.uses,
+                maxUses: updated.maxUses,
+                expiresAt: updated.expiresAt,
+                active: updated.active,
+                activeEsp32Count: updated.activeEsp32Count,
+                broadcastsSent: updated.broadcastsSent,
+                averageOpenRatePercent: current.averageOpenRatePercent,
+                members: current.members,
+                monthlyActivity: current.monthlyActivity
+            )
             isFeedbackError = false
             feedbackBanner = "\(updated.code) \(updated.active ? "activated" : "paused")"
         } catch is CancellationError {

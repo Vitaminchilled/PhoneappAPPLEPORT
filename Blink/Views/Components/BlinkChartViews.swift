@@ -51,7 +51,8 @@ struct BlinkMonthlyBarChartView: View {
                     let bottomLabelHeight: CGFloat = 22
                     let plotHeight = max(24, geo.size.height - topPadding - bottomLabelHeight)
                     let slotWidth = geo.size.width / CGFloat(max(1, count))
-                    let barWidth = min(28, max(10, slotWidth * 0.48))
+                    let maxAllowedBarWidth = min(28, slotWidth * 0.8)
+                    let barWidth = min(maxAllowedBarWidth, max(min(10, maxAllowedBarWidth), slotWidth * 0.48))
 
                     ZStack(alignment: .topLeading) {
                         // Subtle horizontal grid lines
@@ -70,9 +71,13 @@ struct BlinkMonthlyBarChartView: View {
                         // Vertical broadcast bars + value captions + month labels
                         ForEach(Array(data.enumerated()), id: \.offset) { idx, point in
                             let centerX = slotWidth * (CGFloat(idx) + 0.5)
-                            let ratio = CGFloat(max(0, point.broadcasts)) / CGFloat(maxBroadcasts)
-                            let barHeight = point.broadcasts > 0 ? max(4, plotHeight * ratio) : 0
+                            let ratio = min(1.0, max(0.0, CGFloat(max(0, point.broadcasts)) / CGFloat(maxBroadcasts)))
+                            let barHeight = point.broadcasts > 0 ? max(4, plotHeight * 0.72 * ratio) : 0
                             let barTopY = topPadding + (plotHeight - barHeight)
+                            let openRatio = min(1.0, max(0.0, CGFloat(max(0, point.opens)) / CGFloat(maxOpens)))
+                            let lineY = topPadding + plotHeight * (1.0 - openRatio * 0.88)
+                            let baseLabelY = barTopY - 9
+                            let labelY = max(8, abs(baseLabelY - lineY) < 13 ? min(barTopY, lineY) - 11 : baseLabelY)
 
                             if barHeight > 0 {
                                 RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -90,7 +95,7 @@ struct BlinkMonthlyBarChartView: View {
                             Text("\(point.broadcasts)")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(BlinkColors.brandPrimaryDark)
-                                .position(x: centerX, y: max(8, barTopY - 9))
+                                .position(x: centerX, y: labelY)
 
                             Text(point.month)
                                 .font(.system(size: 10, weight: .medium))
@@ -104,8 +109,8 @@ struct BlinkMonthlyBarChartView: View {
                             Path { path in
                                 for (idx, point) in data.enumerated() {
                                     let x = slotWidth * (CGFloat(idx) + 0.5)
-                                    let ratio = CGFloat(max(0, point.opens)) / CGFloat(maxOpens)
-                                    let y = topPadding + plotHeight * (1.0 - ratio)
+                                    let ratio = min(1.0, max(0.0, CGFloat(max(0, point.opens)) / CGFloat(maxOpens)))
+                                    let y = topPadding + plotHeight * (1.0 - ratio * 0.88)
                                     if idx == 0 {
                                         path.move(to: CGPoint(x: x, y: y))
                                     } else {
@@ -122,8 +127,8 @@ struct BlinkMonthlyBarChartView: View {
                         // Trend line nodes
                         ForEach(Array(data.enumerated()), id: \.offset) { idx, point in
                             let x = slotWidth * (CGFloat(idx) + 0.5)
-                            let ratio = CGFloat(max(0, point.opens)) / CGFloat(maxOpens)
-                            let y = topPadding + plotHeight * (1.0 - ratio)
+                            let ratio = min(1.0, max(0.0, CGFloat(max(0, point.opens)) / CGFloat(maxOpens)))
+                            let y = topPadding + plotHeight * (1.0 - ratio * 0.88)
 
                             Circle()
                                 .fill(Color.white)
@@ -222,15 +227,19 @@ struct BlinkGroupBreakdownChartView: View {
                         .frame(height: 10)
 
                     if entry.value > 0 {
+                        let isLeader = entry.value == maxValue
+                        let clampedWidth = min(geo.size.width, max(min(8, geo.size.width), geo.size.width * ratio))
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [BlinkColors.brandPrimaryMid, BlinkColors.brandPrimary],
+                                    colors: isLeader
+                                        ? [BlinkColors.brandPrimary, BlinkColors.brandPrimaryDark]
+                                        : [BlinkColors.brandPrimaryMid, BlinkColors.brandPrimary],
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
                             )
-                            .frame(width: max(8, geo.size.width * ratio), height: 10)
+                            .frame(width: clampedWidth, height: 10)
                     }
                 }
             }
